@@ -1,0 +1,381 @@
+[
+  {
+    "id": "R1b",
+    "type": "Y-DNA",
+    "origin_region": "Pontic-Caspian Steppe / Western Eurasia",
+    "origin_coords": [43.0, 48.0],
+    "estimated_age_ybp": 22800,
+    "key_snps": [
+      { "name": "M343", "rsid": "rs9786184", "derived": "A" },
+      { "name": "M269", "rsid": "rs9786153", "derived": "C" },
+      { "name": "L51", "rsid": "rs9786076", "derived": "A" }
+    ],
+    "dispersal_waypoints": [
+      [43.0, 48.0],
+      [30.0, 49.0],
+      [18.0, 48.5],
+      [9.0, 50.0],
+      [1.5, 47.0],
+      [-5.5, 40.5]
+    ],
+    "linked_migration_ids": ["indo-european-steppe"],
+    "summary": "Y-DNA haplogroup R1b (especially subclade R1b-M269) expanded dramatically across Western and Central Europe during the Late Neolithic and Bronze Age alongside Yamnaya-derived steppe pastoralism and Bell Beaker cultural horizons."
+  },
+  {
+    "id": "R1a",
+    "type": "Y-DNA",
+    "origin_region": "Eurasian Steppe / Eastern Europe",
+    "origin_coords": [48.0, 50.0],
+    "estimated_age_ybp": 22800,
+    "key_snps": [
+      { "name": "M420", "rsid": "rs17250535", "derived": "T" },
+      { "name": "M17", "rsid": "rs3908", "derived": "G" },
+      { "name": "Z93", "rsid": "rs762871004", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [48.0, 50.0],
+      [58.0, 51.0],
+      [66.0, 43.0],
+      [71.0, 35.0],
+      [77.5, 28.0],
+      [84.0, 25.0]
+    ],
+    "linked_migration_ids": ["indo-european-steppe", "turkic-steppe-migrations"],
+    "summary": "Y-DNA haplogroup R1a (including R1a-M17 and the eastern Z93 branch) is tightly associated with Corded Ware, Sintashta, and Andronovo bronze-age steppe horizons, linking Eastern Europe, Central Asia, and South Asia."
+  },
+  {
+    "id": "J2",
+    "type": "Y-DNA",
+    "origin_region": "Caucasus / Northern Fertile Crescent",
+    "origin_coords": [44.5, 39.5],
+    "estimated_age_ybp": 31600,
+    "key_snps": [
+      { "name": "M172", "rsid": "rs2032604", "derived": "G" },
+      { "name": "M410", "rsid": "rs2032624", "derived": "A" },
+      { "name": "M67", "rsid": "rs2032630", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [44.5, 39.5],
+      [38.0, 38.0],
+      [27.0, 38.5],
+      [15.0, 40.5],
+      [51.5, 35.5],
+      [67.0, 31.0]
+    ],
+    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
+    "summary": "Y-DNA haplogroup J2 (M172) originated in the Caucasus and northern Fertile Crescent, diffusing across Anatolia, the Aegean, the Mediterranean basin, Persia, Central Asia, and northwestern South Asia via Neolithic farming and Bronze Age trade."
+  },
+  {
+    "id": "J1",
+    "type": "Y-DNA",
+    "origin_region": "Eastern Anatolia / Zagros / Levant",
+    "origin_coords": [42.0, 36.5],
+    "estimated_age_ybp": 31600,
+    "key_snps": [
+      { "name": "M267", "rsid": "rs9341313", "derived": "T" },
+      { "name": "P58", "rsid": "rs35020593", "derived": "C" }
+    ],
+    "dispersal_waypoints": [
+      [42.0, 36.5],
+      [38.0, 33.5],
+      [41.0, 26.0],
+      [45.0, 17.5],
+      [31.0, 30.0],
+      [10.0, 34.0]
+    ],
+    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
+    "summary": "Y-DNA haplogroup J1 (M267) arose near the northern Fertile Crescent and Caucasus; its major P58 subclade expanded extensively across the Arabian Peninsula, the Levant, Mesopotamia, and North Africa."
+  },
+  {
+    "id": "L1",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau / Indus Region",
+    "origin_coords": [62.0, 29.0],
+    "estimated_age_ybp": 25000,
+    "key_snps": [
+      { "name": "M20", "rsid": "rs3911", "derived": "G" },
+      { "name": "M22", "rsid": "rs2032613", "derived": "G" },
+      { "name": "M27", "rsid": "rs2032614", "derived": "G" }
+    ],
+    "dispersal_waypoints": [
+      [62.0, 29.0],
+      [67.5, 27.5],
+      [73.0, 22.0],
+      [77.0, 13.5],
+      [80.5, 7.5]
+    ],
+    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
+    "summary": "Y-DNA haplogroup L (M20) is strongly concentrated across Pakistan, western and southern India, Sri Lanka, and pockets of the Iranian plateau and Anatolia, closely associated with ancient Indus Valley and agrarian South Asian populations."
+  },
+  {
+    "id": "H1",
+    "type": "Y-DNA",
+    "origin_region": "South Asia",
+    "origin_coords": [76.5, 21.0],
+    "estimated_age_ybp": 48000,
+    "key_snps": [
+      { "name": "M69", "rsid": "rs2032673", "derived": "C" },
+      { "name": "M52", "rsid": "rs2032617", "derived": "C" },
+      { "name": "M82", "rsid": "rs2032645", "derived": "A" }
+    ],
+    "dispersal_waypoints": [
+      [76.5, 21.0],
+      [78.5, 13.0],
+      [72.5, 25.5],
+      [58.0, 36.0],
+      [35.0, 39.0],
+      [22.0, 44.0]
+    ],
+    "linked_migration_ids": ["out-of-africa", "silk-road-corridors"],
+    "summary": "Y-DNA haplogroup H (M69) is one of the deepest indigenous paternal lineages of South Asia, widespread across the Indian subcontinent and also carried westward into West Asia and Europe by historical Romani migrations."
+  },
+  {
+    "id": "E1b1b",
+    "type": "Y-DNA",
+    "origin_region": "Horn of Africa / Northeast Africa",
+    "origin_coords": [39.0, 11.0],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      { "name": "M215", "rsid": "rs2032654", "derived": "G" },
+      { "name": "M35", "rsid": "rs2032631", "derived": "C" },
+      { "name": "M78", "rsid": "rs2032640", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [39.0, 11.0],
+      [32.5, 26.0],
+      [20.0, 32.0],
+      [4.0, 35.5],
+      [23.0, 39.0],
+      [35.5, 32.0]
+    ],
+    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
+    "summary": "Y-DNA haplogroup E1b1b (M215/M35) originated in Northeast Africa and spread across the Horn of Africa, North Africa (Maghreb), the Levant, and the Balkans, frequently correlating with early Afro-Asiatic dispersals."
+  },
+  {
+    "id": "G2a",
+    "type": "Y-DNA",
+    "origin_region": "Anatolia / Caucasus",
+    "origin_coords": [37.0, 39.0],
+    "estimated_age_ybp": 26000,
+    "key_snps": [
+      { "name": "M201", "rsid": "rs2032636", "derived": "G" },
+      { "name": "P15", "rsid": "rs9786140", "derived": "T" },
+      { "name": "L497", "rsid": "rs575951313", "derived": "C" }
+    ],
+    "dispersal_waypoints": [
+      [37.0, 39.0],
+      [27.0, 40.5],
+      [20.0, 44.0],
+      [12.0, 46.5],
+      [4.5, 45.0]
+    ],
+    "linked_migration_ids": ["silk-road-corridors"],
+    "summary": "Y-DNA haplogroup G2a (P15) was the predominant paternal lineage of Early European Farmers expanding out of Anatolia during the Neolithic agricultural revolution (~8500–6000 BCE), and remains common in the Caucasus and Alpine Europe."
+  },
+  {
+    "id": "O2",
+    "type": "Y-DNA",
+    "origin_region": "East Asia (Yellow & Yangtze Basins)",
+    "origin_coords": [112.0, 31.0],
+    "estimated_age_ybp": 34000,
+    "key_snps": [
+      { "name": "M122", "rsid": "rs2032668", "derived": "C" },
+      { "name": "M324", "rsid": "rs9786194", "derived": "A" },
+      { "name": "M134", "rsid": "rs2032670", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [112.0, 31.0],
+      [116.5, 36.0],
+      [127.0, 37.0],
+      [118.0, 24.5],
+      [105.5, 19.0],
+      [121.0, 14.5]
+    ],
+    "linked_migration_ids": ["austronesian-maritime", "silk-road-corridors"],
+    "summary": "Y-DNA haplogroup O2 (M122) is the most common paternal lineage across East Asia, closely associated with the expansion of Sino-Tibetan millet and rice farming populations from the Yellow and Yangtze River basins."
+  },
+  {
+    "id": "Q1a",
+    "type": "Y-DNA",
+    "origin_region": "Southern Siberia / Altai",
+    "origin_coords": [89.0, 52.0],
+    "estimated_age_ybp": 29000,
+    "key_snps": [
+      { "name": "M242", "rsid": "rs8179021", "derived": "T" },
+      { "name": "M346", "rsid": "rs3900", "derived": "G" },
+      { "name": "M3", "rsid": "rs3894", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [89.0, 52.0],
+      [128.0, 62.0],
+      [168.0, 66.0],
+      [-150.0, 63.0],
+      [-115.0, 44.0],
+      [-99.0, 19.5],
+      [-72.0, -13.0]
+    ],
+    "linked_migration_ids": ["turkic-steppe-migrations"],
+    "summary": "Y-DNA haplogroup Q1a (M242/M346) originated in Siberia and Central Asia, becoming the primary paternal lineage carried across Beringia into North, Central, and South America during the peopling of the Americas."
+  },
+  {
+    "id": "C2",
+    "type": "Y-DNA",
+    "origin_region": "Northeast Asia / Mongolian Steppe",
+    "origin_coords": [108.0, 48.0],
+    "estimated_age_ybp": 34000,
+    "key_snps": [
+      { "name": "M217", "rsid": "rs2032666", "derived": "C" },
+      { "name": "F1067", "rsid": "rs778791994", "derived": "G" }
+    ],
+    "dispersal_waypoints": [
+      [108.0, 48.0],
+      [96.0, 47.0],
+      [76.0, 44.0],
+      [64.0, 41.0],
+      [50.0, 46.0]
+    ],
+    "linked_migration_ids": ["mongol-empire-movements", "turkic-steppe-migrations"],
+    "summary": "Y-DNA haplogroup C2 (M217) originated in Northeast Asia and became prominent among Mongolic, Tungusic, and eastern Turkic steppe populations, spreading widely across Central Asia during medieval steppe confederations."
+  },
+  {
+    "id": "N1",
+    "type": "Y-DNA",
+    "origin_region": "Northeast Asia / Southern Siberia",
+    "origin_coords": [118.0, 46.0],
+    "estimated_age_ybp": 21000,
+    "key_snps": [
+      { "name": "M231", "rsid": "rs9341278", "derived": "A" },
+      { "name": "Tat/M46", "rsid": "rs34442126", "derived": "C" }
+    ],
+    "dispersal_waypoints": [
+      [118.0, 46.0],
+      [104.0, 56.0],
+      [82.0, 61.0],
+      [58.0, 61.5],
+      [34.0, 62.0],
+      [25.0, 61.0]
+    ],
+    "linked_migration_ids": ["turkic-steppe-migrations"],
+    "summary": "Y-DNA haplogroup N1 (M231/Tat) expanded westward across the northern Eurasian taiga from Northeast Asia to the Urals, Fennoscandia, and the Baltic, strongly correlating with Uralic-speaking populations."
+  },
+  {
+    "id": "H",
+    "type": "mtDNA",
+    "origin_region": "Southwest Asia / Near East",
+    "origin_coords": [41.0, 35.0],
+    "estimated_age_ybp": 25000,
+    "key_snps": [
+      { "name": "7028C", "rsid": "rs2015062", "derived": "C" },
+      { "name": "2706A", "rsid": "rs2854128", "derived": "A" }
+    ],
+    "dispersal_waypoints": [
+      [41.0, 35.0],
+      [30.0, 40.0],
+      [18.0, 46.0],
+      [8.0, 48.5],
+      [-3.0, 41.0]
+    ],
+    "linked_migration_ids": ["indo-european-steppe"],
+    "summary": "Mitochondrial haplogroup H is the most frequent maternal lineage in modern Europe (~40%), expanding from Southwest Asia into Europe through post-glacial refugia, Neolithic farmers, and Bronze Age migrations."
+  },
+  {
+    "id": "U5",
+    "type": "mtDNA",
+    "origin_region": "Western Eurasia / Paleolithic Europe",
+    "origin_coords": [26.0, 48.0],
+    "estimated_age_ybp": 30000,
+    "key_snps": [
+      { "name": "16270T", "rsid": "rs3937033", "derived": "T" },
+      { "name": "3197C", "rsid": "rs2853516", "derived": "C" }
+    ],
+    "dispersal_waypoints": [
+      [26.0, 48.0],
+      [16.0, 52.0],
+      [15.0, 62.0],
+      [26.0, 67.0]
+    ],
+    "linked_migration_ids": ["indo-european-steppe"],
+    "summary": "Mitochondrial haplogroup U5 is the oldest major maternal lineage indigenous to Europe, dominant among Mesolithic European hunter-gatherers and remaining at its highest modern frequencies in Sámi and northern European populations."
+  },
+  {
+    "id": "M",
+    "type": "mtDNA",
+    "origin_region": "South Asia / Coastal Southern Route",
+    "origin_coords": [74.0, 22.0],
+    "estimated_age_ybp": 60000,
+    "key_snps": [
+      { "name": "10400T", "rsid": "rs28358278", "derived": "T" },
+      { "name": "489C", "rsid": "rs28625645", "derived": "C" }
+    ],
+    "dispersal_waypoints": [
+      [44.0, 13.0],
+      [65.0, 24.5],
+      [76.0, 20.0],
+      [96.0, 18.0],
+      [115.0, 26.0],
+      [130.0, -5.0]
+    ],
+    "linked_migration_ids": ["out-of-africa", "austronesian-maritime"],
+    "summary": "Mitochondrial macro-haplogroup M is one of the two foundational Out-of-Africa maternal lineages (alongside N), showing extraordinary deep diversity in South Asia and radiating across East Asia, Southeast Asia, Oceania, and the Americas."
+  },
+  {
+    "id": "L3",
+    "type": "mtDNA",
+    "origin_region": "East Africa",
+    "origin_coords": [37.5, 7.0],
+    "estimated_age_ybp": 70000,
+    "key_snps": [
+      { "name": "10873C", "rsid": "rs2857284", "derived": "C" },
+      { "name": "16223T", "rsid": "rs2853513", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [37.5, 7.0],
+      [43.0, 12.5],
+      [53.0, 17.5],
+      [25.0, 3.0],
+      [12.0, 4.0]
+    ],
+    "linked_migration_ids": ["out-of-africa", "bantu-expansion"],
+    "summary": "Mitochondrial haplogroup L3 arose in East Africa ~70,000 years ago and is the direct maternal ancestor of both macro-haplogroups M and N—meaning all non-African maternal lineages descend from L3—while also spreading widely across Africa."
+  },
+  {
+    "id": "J",
+    "type": "mtDNA",
+    "origin_region": "Near East / Arabian Peninsula",
+    "origin_coords": [43.0, 33.0],
+    "estimated_age_ybp": 45000,
+    "key_snps": [
+      { "name": "16069T", "rsid": "rs2853511", "derived": "T" },
+      { "name": "295T", "rsid": "rs2857291", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [43.0, 33.0],
+      [35.0, 37.5],
+      [23.0, 41.0],
+      [11.0, 46.5],
+      [2.0, 48.0]
+    ],
+    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
+    "summary": "Mitochondrial haplogroup J originated in the Near East and spread into Europe, North Africa, and Central Asia with Neolithic farming dispersals and subsequent historical trade networks."
+  },
+  {
+    "id": "T",
+    "type": "mtDNA",
+    "origin_region": "Mesopotamia / Near East",
+    "origin_coords": [44.0, 34.5],
+    "estimated_age_ybp": 29000,
+    "key_snps": [
+      { "name": "16126C", "rsid": "rs2853512", "derived": "C" },
+      { "name": "4917G", "rsid": "rs28357980", "derived": "G" }
+    ],
+    "dispersal_waypoints": [
+      [44.0, 34.5],
+      [36.0, 38.5],
+      [24.0, 43.0],
+      [14.0, 48.0],
+      [54.0, 36.5]
+    ],
+    "linked_migration_ids": ["silk-road-corridors"],
+    "summary": "Mitochondrial haplogroup T (sister clade to J within JT) originated in the Near East and expanded into Europe, the Iranian plateau, and Central Asia during the Neolithic and Bronze Age."
+  }
+]

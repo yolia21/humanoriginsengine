@@ -1,0 +1,318 @@
+"""Grounded AI Historian using the official google-genai SDK with deterministic local fallback."""
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+from sqlalchemy import asc, desc, or_
+from sqlalchemy.orm import Session
+
+from dna_engine import get_haplogroup_by_id
+from models import HistoricalYear, LanguageRecord, SurnameRecord
+
+BACKEND_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BACKEND_DIR.parent
+EMPIRES_DIR = ROOT_DIR / "data" / "empires"
+MIGRATIONS_PATH = ROOT_DIR / "data" / "migrations.json"
+
+# Load .env from backend/.env first, then project root .env
+load_dotenv(BACKEND_DIR / ".env")
+load_dotenv(ROOT_DIR / ".env")
+
+SYSTEM_INSTRUCTION = (
+    "You are the Grounded Historical & Ancestry Analyst for The Human Origins Engine. "
+    "Write a concise, museum-grade 2 to 3 paragraph synthesis connecting ONLY the exact "
+    "facts provided in the RETRIEVED_CONTEXT JSON below. "
+    "STRICT GROUNDING RULES:\n"
+    "1. NEVER invent surname etymologies, dates, genetic links, or historical claims not explicitly present in RETRIEVED_CONTEXT.\n"
+    "2. Explicitly note when a requested dimension is not selected or when no direct link exists in the retrieved datasets.\n"
+    "3. Cite the dataset names naturally (e.g., Historical Basemaps, Glottolog 5.4, Global Surname Registry, DNA Haplogroup Reference).\n"
+    "4. Keep the tone scholarly, clear, and accessible."
+)
+
+
+def format_year_label(year: int) -> str:
+    return f"{abs(year):,} BCE" if year < 0 else f"{year} CE"
+
+
+def gather_context(
+    db: Session,
+    *,
+    year: int | None,
+    surname: str | None,
+    language_id: str | None,
+    haplogroup_id: str | None,
+    g25_top_match: dict[str, Any] | None,
+) -> tuple[dict[str, Any], list[str]]:
+    context: dict[str, Any] = {}
+    sources: list[str] = []
+
+    # 1. Historical Year & Empires + Active Migrations
+    if year is not None:
+        yr_rec = db.query(HistoricalYear).filter(HistoricalYear.year == year).first()
+        if yr_rec:
+            gj_path = EMPIRES_DIR / yr_rec.filename
+            sample_polities: list[str] = []
+            if gj_path.exists():
+                gj = json.loads(gj_path.read_text(encoding="utf-8"))
+                names = sorted(
+                    {
+                        str((f.get("properties") or {}).get("NAME")).strip()
+                        for f in gj.get("features", [])
+                        if (f.get("properties") or {}).get("NAME")
+                    }
+                )
+                sample_polities = names[:12]
+            context["historical_epoch"] = {
+                "year": year,
+                "label": format_year_label(year),
+                "named_polities_count": yr_rec.named_empire_count,
+                "sample_polities": sample_polities,
+            }
+            sources.append("Historical Basemaps")
+
+        if MIGRATIONS_PATH.exists():
+            migs = json.loads(MIGRATIONS_PATH.read_text(encoding="utf-8"))
+            active = [
+                {
+                    "name": m["name"],
+                    "range": f"{format_year_label(m['start_year'])} – {format_year_label(m['end_year'])}",
+                    "origin": m["origin_name"],
+                    "destination": m["destination_name"],
+                }
+                for m in migs
+                if m["start_year"] <= year <= m["end_year"]
+            ]
+            context["active_migrations"] = active
+            if active:
+                sources.append("Migration Corridors")
+
+    # 2. Surname Registry
+    if surname and surname.strip():
+        q = surname.strip()
+        pattern = f"%{q.lower()}%"
+        rows = (
+            db.query(SurnameRecord)
+            .filter(
+                or_(
+                    SurnameRecord.search_key.like(pattern),
+                    SurnameRecord.romanized_name.ilike(f"%{q}%"),
+                )
+            )
+            .order_by(
+                desc(SurnameRecord.count.isnot(None)),
+                desc(SurnameRecord.count),
+                asc(SurnameRecord.rank),
+            )
+            .limit(5)
+            .all()
+        )
+        if rows:
+            context["surname"] = {
+                "query": q,
+                "top_countries": [
+                    {
+                        "surname": r.romanized_name or r.localized_name,
+                        "country": r.country_name,
+                        "country_code": r.country_code,
+                        "rank": r.rank,
+                        "count": r.count,
+                    }
+                    for r in rows
+                ],
+            }
+            sources.append("Surname DB")
+
+    # 3. Glottolog Language Lineage
+    if language_id and language_id.strip():
+        lang = (
+            db.query(LanguageRecord)
+            .filter(LanguageRecord.id == language_id.strip())
+            .first()
+        )
+        if lang:
+            ancestor_names: list[str] = []
+            if lang.classification:
+                anc_ids = [p for p in lang.classification.split("/") if p]
+                ancs = (
+                    db.query(LanguageRecord)
+                    .filter(LanguageRecord.id.in_(anc_ids))
+                    .all()
+                )
+                anc_map = {a.id: a.name for a in ancs}
+                ancestor_names = [anc_map[aid] for aid in anc_ids if aid in anc_map]
+            context["language"] = {
+                "id": lang.id,
+                "name": lang.name,
+                "level": lang.level,
+                "macroarea": lang.macroarea,
+                "iso639p3": lang.iso639p3,
+                "lineage_path": ancestor_names + [lang.name],
+            }
+            sources.append("Glottolog 5.4")
+
+    # 4. DNA Haplogroup
+    if haplogroup_id and haplogroup_id.strip():
+        hap = get_haplogroup_by_id(haplogroup_id)
+        if hap:
+            context["haplogroup"] = {
+                "id": hap["id"],
+                "type": hap["type"],
+                "origin_region": hap["origin_region"],
+                "estimated_age_ybp": hap["estimated_age_ybp"],
+                "key_snps": [s["name"] for s in hap.get("key_snps", [])],
+                "linked_migration_ids": hap.get("linked_migration_ids", []),
+                "summary": hap["summary"],
+            }
+            sources.append("DNA Reference")
+
+    # 5. G25 Closest Population Match
+    if g25_top_match:
+        context["g25_top_match"] = g25_top_match
+        if "DNA Reference" not in sources:
+            sources.append("DNA Reference")
+        sources.append("G25 Distance Engine")
+
+    return context, list(dict.fromkeys(sources))
+
+
+def build_local_synthesis(context: dict[str, Any]) -> str:
+    """Deterministic, strictly fact-cited brief when GEMINI_API_KEY is not configured."""
+    paragraphs: list[str] = []
+
+    epoch = context.get("historical_epoch")
+    active_migs = context.get("active_migrations") or []
+    if epoch:
+        mig_sentence = (
+            " Active migration corridors overlapping this epoch include "
+            + ", ".join(f"{m['name']} ({m['range']})" for m in active_migs[:4])
+            + "."
+            if active_migs
+            else " None of the 8 indexed macro-migration corridors peak directly during this snapshot year."
+        )
+        paragraphs.append(
+            f"In the {epoch['label']} atlas snapshot (Historical Basemaps), "
+            f"{epoch['named_polities_count']} named polities and civilizations are mapped across the globe."
+            + mig_sentence
+        )
+
+    lang = context.get("language")
+    surname = context.get("surname")
+    if lang or surname:
+        parts: list[str] = []
+        if lang:
+            path = lang.get("lineage_path", [])
+            root_fam = path[0] if path else lang["name"]
+            chain = " → ".join(path[:4]) + (" → … → " + path[-1] if len(path) > 5 else (" → " + path[-1] if len(path) == 5 else ""))
+            parts.append(
+                f"According to Glottolog 5.4, {lang['name']} ({lang['id']}, level: {lang['level']}) "
+                f"belongs to the {root_fam} lineage ({chain}) within the {lang.get('macroarea') or 'global'} macroarea."
+            )
+        if surname:
+            top = surname["top_countries"][0]
+            count_note = f" ({top['count']:,} bearers)" if top.get("count") else ""
+            rank_note = f", ranked #{top['rank']}" if top.get("rank") else ""
+            others = [c["country"] for c in surname["top_countries"][1:4]]
+            other_note = (
+                f" Additional high-frequency registries include {', '.join(others)}."
+                if others
+                else ""
+            )
+            parts.append(
+                f"In the Global Surname Registry, \"{top['surname']}\" appears most prominently in "
+                f"{top['country']}{rank_note}{count_note}.{other_note} "
+                "Note that modern national surname registries reflect contemporary distribution rather than a direct etymological link unless corroborated by linguistic records."
+            )
+        paragraphs.append(" ".join(parts))
+
+    hap = context.get("haplogroup")
+    g25 = context.get("g25_top_match")
+    if hap or g25:
+        dna_parts: list[str] = []
+        if hap:
+            snps = ", ".join(hap.get("key_snps", []))
+            dna_parts.append(
+                f"From the DNA Reference archive, {hap['type']} haplogroup {hap['id']} "
+                f"(diagnostic SNPs: {snps}; estimated age ~{hap['estimated_age_ybp']:,} YBP) "
+                f"originated in {hap['origin_region']}. {hap['summary']}"
+            )
+        if g25:
+            dna_parts.append(
+                f"In the G25 Euclidean Distance Engine, the closest indexed reference population is "
+                f"{g25.get('name')} ({g25.get('era', 'reference')}, {g25.get('region', 'global')}) "
+                f"at a Euclidean distance of {g25.get('distance')}."
+            )
+        paragraphs.append(" ".join(dna_parts))
+
+    if not paragraphs:
+        return (
+            "Select a historical epoch on the timeline, a surname, a Glottolog language, "
+            "or a DNA haplogroup / G25 profile to generate a fact-cited synthesis across the active datasets."
+        )
+
+    return "\n\n".join(paragraphs)
+
+
+def synthesize_origins_brief(
+    db: Session,
+    *,
+    year: int | None,
+    surname: str | None,
+    language_id: str | None,
+    haplogroup_id: str | None,
+    g25_top_match: dict[str, Any] | None,
+) -> dict[str, Any]:
+    context, sources = gather_context(
+        db,
+        year=year,
+        surname=surname,
+        language_id=language_id,
+        haplogroup_id=haplogroup_id,
+        g25_top_match=g25_top_match,
+    )
+
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    primary_model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+
+    if api_key and context:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        prompt = (
+            "RETRIEVED_CONTEXT:\n"
+            + json.dumps(context, ensure_ascii=False, indent=2)
+            + "\n\nSynthesize a grounded 2–3 paragraph Origins Brief based strictly on RETRIEVED_CONTEXT."
+        )
+
+        candidate_models = list(
+            dict.fromkeys([primary_model, "gemini-2.5-flash"])
+        )
+        for model_name in candidate_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        temperature=0.3,
+                    ),
+                )
+                text = (response.text or "").strip()
+                if text:
+                    return {
+                        "narrative": text,
+                        "sources": sources,
+                        "mode": "gemini",
+                        "model": model_name,
+                    }
+            except Exception as exc:
+                print(f"[historian] Gemini model '{model_name}' failed: {exc}")
+
+    return {
+        "narrative": build_local_synthesis(context),
+        "sources": sources,
+        "mode": "local_synthesis",
+        "model": None,
+    }
