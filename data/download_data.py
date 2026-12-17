@@ -72,6 +72,15 @@ def main() -> int:
     DNA_DIR.mkdir(parents=True, exist_ok=True)
     for remote_rel, local_name in PHYLOTREE_FILES:
         download_file(f"{PHYLOTREE_BASE_URL}/{remote_rel}", DNA_DIR / local_name)
+
+    ytree_gz = DNA_DIR / "ytree_modern.json.gz"
+    if not ytree_gz.exists() or ytree_gz.stat().st_size == 0:
+        print("[build] Compiling data/dna/ytree_modern.json.gz...")
+        import build_ytree_modern
+
+        build_ytree_modern.main()
+    else:
+        print(f"[skip] {ytree_gz.name} already exists ({ytree_gz.stat().st_size:,} bytes)")
     return 0
 
 

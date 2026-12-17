@@ -1,12 +1,15 @@
-"""Phase 5A DNA Engine:
+"""Phase 5A–5C DNA Engine:
 1. Universal Raw DNA Converter (23andMe, AncestryDNA, MyHeritage, FTDNA, LivingDNA; .txt/.csv/.tsv/.zip)
-2. Real Y-DNA phylogenetic caller via 23andMe's `yhaplo`
+2. Modern Deep-Clade Y-DNA Engine (9,846 clades, 73,981 dual GRCh37/GRCh38 SNPs + 20,696 rsIDs,
+   automatic genome build detection, triple-key matching, and CladeFinder-style phylogenetic path scoring,
+   with 23andMe `yhaplo` retained as a secondary fallback)
 3. Real mtDNA phylogenetic caller via PhyloTree 17 (5,435 clades, rCRS/RSRS + HaploGrep weights)
 4. Full 1,872-Population Eurogenes Global25 (G25) NumPy Euclidean Distance Engine (1,003 Modern + 869 Ancient)
 """
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import logging
@@ -16,6 +19,7 @@ import tempfile
 import threading
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +27,6 @@ import numpy as np
 
 from g25_coords import resolve_g25_coords
 
-# Silence verbose yhaplo INFO/WARNING stdout spam during API requests
 logging.getLogger("yhaplo").setLevel(logging.ERROR)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -35,6 +38,8 @@ G25_REFERENCE_PATH = DATA_DIR / "g25_reference.json"
 MODERN_G25_TXT = DNA_DIR / "Global25_PCA_modern_pop_averages_scaled.txt"
 ANCIENT_G25_TXT = DNA_DIR / "Global25_PCA_pop_averages_scaled.txt"
 
+YTREE_MODERN_GZ = DNA_DIR / "ytree_modern.json.gz"
+
 PHYLOTREE_RSRS_XML = DNA_DIR / "phylotree17_rsrs.xml"
 PHYLOTREE_WEIGHTS_RSRS = DNA_DIR / "phylotree17_weights_rsrs.txt"
 RCRS_FASTA = DNA_DIR / "rCRS.fasta"
@@ -43,6 +48,7 @@ RSRS_FASTA = DNA_DIR / "RSRS.fasta"
 _YHAPLO_LOCK = threading.Lock()
 _G25_CACHE: dict[str, Any] | None = None
 _PHYLOTREE_CACHE: dict[str, Any] | None = None
+_YTREE_CACHE: dict[str, Any] | None = None
 
 NO_CALL_VALUES = {
     "",
@@ -60,10 +66,43 @@ NO_CALL_VALUES = {
     ".",
     "..",
     "---",
+    "I",
+    "II",
+    "D",
+    "DD",
+    "DI",
+    "ID",
 }
 NO_CALL_CHARS = {"-", "0", "N", "?", "."}
-VALID_Y_ALLELES = {"A", "C", "G", "T", "D", "I"}
-VALID_MT_BASES = {"A", "C", "G", "T"}
+VALID_NUCLEOTIDES = {"A", "C", "G", "T"}
+COMPLEMENT_BASE = {"A": "T", "T": "A", "C": "G", "G": "C"}
+AMBIGUOUS_STRAND_PAIRS = {frozenset({"A", "T"}), frozenset({"C", "G"})}
+
+BACKBONE_TRUNKS = {
+    "A00",
+    "A0-T",
+    "A0",
+    "A1",
+    "A1a",
+    "A1b",
+    "BT",
+    "CT",
+    "DE",
+    "CF",
+    "F",
+    "GHIJK",
+    "HIJK",
+    "IJK",
+    "IJ",
+    "K",
+    "K2",
+    "K2a",
+    "K2b",
+    "LT",
+    "NO",
+    "P",
+    "P1",
+}
 
 Y_MACRO_FALLBACKS: dict[str, str] = {
     "C1B": "C1b",
@@ -72,6 +111,10 @@ Y_MACRO_FALLBACKS: dict[str, str] = {
     "C2": "C2",
     "C": "C1",
     "E": "E1b1b",
+    "G1A1": "G1a1",
+    "G1A": "G1",
+    "G1": "G1",
+    "G2": "G2a",
     "G": "G2a",
     "H": "H1",
     "I1": "I1",
@@ -81,12 +124,14 @@ Y_MACRO_FALLBACKS: dict[str, str] = {
     "J2": "J2",
     "J": "J2",
     "L": "L1",
+    "T": "L1",
     "N": "N1",
     "O": "O2",
     "Q": "Q1a",
     "R1A": "R1a",
     "R1B": "R1b",
     "R2": "R2",
+    "R": "R1b",
 }
 
 MT_MACRO_FALLBACKS: dict[str, str] = {
@@ -142,27 +187,29 @@ def get_haplogroup_by_id(hap_id: str) -> dict[str, Any] | None:
 
 
 def resolve_macro_haplogroup(
-    terminal_haplogroup: str | None,
+    clade_label: str | None,
     hap_type: str,
 ) -> tuple[str | None, dict[str, Any] | None]:
-    """Map a terminal Y-DNA or mtDNA clade (e.g. 'C1b1a1a' or 'U5b2a1') to the
+    """Map a YCC or PhyloTree clade (e.g. 'C1b1a1a2', 'G1a1', 'U5b2a1') to the
     most specific matching record in `/data/haplogroups.json` of the SAME `hap_type`.
     """
-    if not terminal_haplogroup:
+    if not clade_label:
         return None, None
 
-    clean = terminal_haplogroup.strip()
-    if not clean or clean in (".", "mtMRCA"):
+    clean = clade_label.strip()
+    if not clean or clean in (".", "mtMRCA") or clean.startswith("ROOT"):
         return None, None
 
-    # Handle representative-SNP labels like "C-F1370" if passed
-    base_clade = clean.split("-")[0].strip() if "-" in clean else clean
+    base_clade = (
+        clean.split("-")[0].strip()
+        if ("-" in clean and clean != "A0-T")
+        else clean
+    )
     upper_clade = base_clade.upper()
 
     typed_haps = [h for h in load_haplogroups() if h["type"] == hap_type]
     hap_by_id = {h["id"]: h for h in typed_haps}
 
-    # 1. Exact or longest case-insensitive prefix match within the same DNA type
     best_hap: dict[str, Any] | None = None
     for h in typed_haps:
         hid_upper = h["id"].upper()
@@ -173,7 +220,6 @@ def resolve_macro_haplogroup(
     if best_hap is not None:
         return best_hap["id"], best_hap
 
-    # 2. Ancestral / sister-trunk fallback map so map plotting still works
     fallback_table = Y_MACRO_FALLBACKS if hap_type == "Y-DNA" else MT_MACRO_FALLBACKS
     for prefix in sorted(fallback_table.keys(), key=len, reverse=True):
         if upper_clade.startswith(prefix):
@@ -181,11 +227,11 @@ def resolve_macro_haplogroup(
             if mapped_id in hap_by_id:
                 return mapped_id, hap_by_id[mapped_id]
 
-    return base_clade[:3], None
+    return base_clade[:4], None
 
 
 # ============================================================================
-# STEP 3: Full 1,872-Population Eurogenes Global25 (G25) Engine
+# Full 1,872-Population Eurogenes Global25 (G25) Engine
 # ============================================================================
 
 
@@ -205,7 +251,6 @@ def _load_g25_sheet(path: Path, era: str) -> list[dict[str, Any]]:
             try:
                 vec = [float(x) for x in row[1:]]
             except ValueError:
-                # Skip header row (",PC1,PC2,...")
                 continue
             lng, lat, region = resolve_g25_coords(name, era)
             records.append(
@@ -223,7 +268,6 @@ def _load_g25_sheet(path: Path, era: str) -> list[dict[str, Any]]:
 
 
 def get_g25_index() -> dict[str, Any]:
-    """Load and cache all 1,003 modern + 869 ancient = 1,872 Global25 populations."""
     global _G25_CACHE
     if _G25_CACHE is not None:
         return _G25_CACHE
@@ -272,7 +316,6 @@ def load_g25_reference() -> dict[str, Any]:
 
 
 def parse_g25_vector(raw_input: str | list[float]) -> np.ndarray:
-    """Parse either a 25-float list or a comma/whitespace-separated G25 string."""
     if isinstance(raw_input, list):
         if len(raw_input) != 25:
             raise ValueError(f"Expected 25 G25 coordinates, got {len(raw_input)}.")
@@ -306,9 +349,6 @@ def compute_g25_distances(
     top_n: int = 10,
     era_filter: str = "all",
 ) -> dict[str, Any]:
-    """Compute exact NumPy Euclidean distances against all 1,872 G25 populations
-    (or filtered to 1,003 modern / 869 ancient).
-    """
     norm_filter = (era_filter or "all").strip().lower()
     if norm_filter not in ("all", "modern", "ancient"):
         raise ValueError(
@@ -330,7 +370,6 @@ def compute_g25_distances(
             "matches": [],
         }
 
-    # Exact Euclidean L2 norm across 25 PCA dimensions
     dists = np.linalg.norm(matrix - target_vec, axis=1)
     order = np.argsort(dists)[:top_n]
 
@@ -340,9 +379,9 @@ def compute_g25_distances(
         top_matches.append(
             {
                 "name": pop["name"],
-                "era": pop["era"],  # "modern" | "ancient"
+                "era": pop["era"],
                 "region": pop["region"],
-                "coords": pop["coords"],  # [lng, lat]
+                "coords": pop["coords"],
                 "longitude": pop["longitude"],
                 "latitude": pop["latitude"],
                 "distance": round(float(dists[int(i)]), 5),
@@ -359,12 +398,11 @@ def compute_g25_distances(
 
 
 # ============================================================================
-# STEP 1: Universal Raw DNA Converter (.txt, .csv, .tsv, .zip)
+# Universal Raw DNA Converter (.txt, .csv, .tsv, .zip)
 # ============================================================================
 
 
 def _extract_dna_text(content_bytes: bytes, filename: str) -> tuple[str, str]:
-    """Extract UTF-8 genotype text from plain text or a `.zip` archive."""
     is_zip = filename.lower().endswith(".zip") or content_bytes[:4] == b"PK\x03\x04"
     if not is_zip:
         return content_bytes.decode("utf-8-sig", errors="ignore"), filename
@@ -391,7 +429,6 @@ def _extract_dna_text(content_bytes: bytes, filename: str) -> tuple[str, str]:
 
 
 def normalize_chromosome(raw_chrom: str) -> str:
-    """Normalize chromosome token: Y/chrY/24 -> Y, MT/M/chrMT/26 -> MT."""
     c = raw_chrom.strip().strip('"').strip("'").upper()
     if c.startswith("CHR"):
         c = c[3:]
@@ -405,23 +442,21 @@ def normalize_chromosome(raw_chrom: str) -> str:
 
 
 def normalize_genotype(raw_geno: str, is_haploid: bool) -> str | None:
-    """Drop no-calls (--, 00, NN, 0) and collapse haploid calls (AA -> A)."""
+    """Drop no-calls (--, 00, NN, 0, I, D) and collapse haploid calls (AA -> A)."""
     g = raw_geno.strip().strip('"').strip("'").upper().replace(" ", "")
     if g in NO_CALL_VALUES or (g and all(ch in NO_CALL_CHARS for ch in g)):
         return None
 
     if is_haploid:
         if len(g) == 1:
-            return g
+            return g if g in VALID_NUCLEOTIDES else None
         if len(g) == 2:
             if g[0] == g[1]:
-                return g[0]
-            # If one allele is a no-call char and the other is valid, keep valid
-            if g[0] in NO_CALL_CHARS and g[1] not in NO_CALL_CHARS:
+                return g[0] if g[0] in VALID_NUCLEOTIDES else None
+            if g[0] in NO_CALL_CHARS and g[1] in VALID_NUCLEOTIDES:
                 return g[1]
-            if g[1] in NO_CALL_CHARS and g[0] not in NO_CALL_CHARS:
+            if g[1] in NO_CALL_CHARS and g[0] in VALID_NUCLEOTIDES:
                 return g[0]
-            # Heterozygous call on haploid Y/MT (paralogous probe artifact)
             return None
         return None
 
@@ -432,15 +467,12 @@ def convert_raw_dna_content(
     content_bytes: bytes,
     filename: str,
 ) -> dict[str, Any]:
-    """Auto-detect and normalize 23andMe (4-col TSV), AncestryDNA (5-col TSV),
-    and MyHeritage / FTDNA / LivingDNA (CSV/TSV, quoted or unquoted).
-    """
     text, inner_name = _extract_dna_text(content_bytes, filename)
 
     detected_format: str | None = None
     total_valid_snps = 0
-    # Store normalized haploid rows: pos -> (rsid, allele)
-    y_rows: dict[int, tuple[str, str]] = {}
+    # Preserve all Y rows in list order so rsID-only rows with pos=0 or duplicate dummy pos never collide
+    y_entries: list[tuple[str, int, str]] = []
     mt_rows: dict[int, tuple[str, str]] = {}
 
     for line in io.StringIO(text):
@@ -462,7 +494,6 @@ def convert_raw_dna_content(
                 detected_format = "LivingDNA"
             continue
 
-        # Split by tab if tab-delimited, else comma, else whitespace
         if "\t" in stripped:
             sep_is_csv = False
             parts = [p.strip().strip('"').strip("'") for p in stripped.split("\t")]
@@ -490,7 +521,7 @@ def convert_raw_dna_content(
         try:
             pos = int(parts[2])
         except ValueError:
-            continue
+            pos = 0
 
         if detected_format is None:
             if len(parts) >= 5 and not sep_is_csv:
@@ -503,64 +534,187 @@ def convert_raw_dna_content(
         chrom = normalize_chromosome(parts[1])
         is_haploid = chrom in ("Y", "MT")
 
-        if len(parts) >= 5:
-            raw_geno = f"{parts[3]}{parts[4]}"
-        else:
-            raw_geno = parts[3]
-
+        raw_geno = f"{parts[3]}{parts[4]}" if len(parts) >= 5 else parts[3]
         geno = normalize_genotype(raw_geno, is_haploid=is_haploid)
         if geno is None:
             continue
 
         total_valid_snps += 1
-        rsid = parts[0]
+        marker_id = parts[0].strip()
 
-        if chrom == "Y" and pos > 0 and geno in VALID_Y_ALLELES:
-            y_rows[pos] = (rsid, geno)
-        elif chrom == "MT" and 1 <= pos <= 16569 and geno in VALID_MT_BASES:
-            mt_rows[pos] = (rsid, geno)
+        if chrom == "Y" and geno in VALID_NUCLEOTIDES:
+            y_entries.append((marker_id, max(pos, 0), geno))
+        elif chrom == "MT" and 1 <= pos <= 16569 and geno in VALID_NUCLEOTIDES:
+            mt_rows[pos] = (marker_id, geno)
 
     return {
         "filename": filename,
         "resolved_filename": inner_name,
         "detected_format": detected_format or "Standard Raw DNA",
         "total_snps_scanned": total_valid_snps,
-        "y_rows": y_rows,
+        "y_entries": y_entries,
         "mt_rows": mt_rows,
     }
 
 
 # ============================================================================
-# STEP 2A: Real Y-DNA Caller (`yhaplo`)
+# PHASE 5C: Modern Dual-Build (GRCh37 + GRCh38 + rsID) Y-DNA Phylogenetic Engine
 # ============================================================================
 
 
-def call_ydna_yhaplo(y_rows: dict[int, tuple[str, str]]) -> dict[str, Any]:
-    """Run 23andMe's `yhaplo` on normalized GRCh37 Y-chromosome genotypes via a
-    temporary `.genos.txt` file deleted immediately after calling.
+def get_modern_ytree_index() -> dict[str, Any]:
+    """Load and index the 9,846-clade, 73,981-SNP dual-build Y-DNA tree (`ytree_modern.json.gz`)."""
+    global _YTREE_CACHE
+    if _YTREE_CACHE is not None:
+        return _YTREE_CACHE
+
+    if not YTREE_MODERN_GZ.exists():
+        import sys
+
+        sys.path.insert(0, str(DATA_DIR))
+        import build_ytree_modern
+
+        build_ytree_modern.main()
+
+    with gzip.open(YTREE_MODERN_GZ, "rt", encoding="utf-8") as gz:
+        raw = json.load(gz)
+
+    root_name: str = raw["root"]
+    parents: dict[str, str] = raw["parents"]
+    snps: list[list[Any]] = raw["snps"]
+    name_aliases: dict[str, int] = raw.get("name_aliases", {})
+    rsid_aliases: dict[str, str] = raw.get("rsid_aliases", {})
+
+    # Precompute root-to-clade ancestor paths (excluding synthetic ROOT wrapper)
+    children_of: dict[str, list[str]] = defaultdict(list)
+    all_clades: set[str] = set(parents.keys()) | set(parents.values())
+    for child, par in parents.items():
+        children_of[par].append(child)
+
+    ancestor_paths: dict[str, list[str]] = {}
+    for clade in all_clades:
+        if clade == root_name:
+            continue
+        chain: list[str] = []
+        cur: str | None = clade
+        visited: set[str] = set()
+        while cur and cur != root_name and cur not in visited:
+            visited.add(cur)
+            chain.append(cur)
+            cur = parents.get(cur)
+        chain.reverse()
+        ancestor_paths[clade] = chain
+
+    # Build fast lookup maps: pos_hg19, pos_hg38, rsid (lowercase), snp_name (uppercase)
+    by_hg19: dict[int, list[int]] = defaultdict(list)
+    by_hg38: dict[int, list[int]] = defaultdict(list)
+    by_rsid: dict[str, list[int]] = defaultdict(list)
+    by_name: dict[str, list[int]] = defaultdict(list)
+
+    for idx, row in enumerate(snps):
+        sname, _clade, _anc, _der, pos19, pos38, rsid = row
+        if pos19 > 0:
+            by_hg19[pos19].append(idx)
+        if pos38 > 0:
+            by_hg38[pos38].append(idx)
+        if rsid:
+            by_rsid[rsid.lower()].append(idx)
+        by_name[sname.upper()].append(idx)
+
+    for alias_up, idx in name_aliases.items():
+        if idx not in by_name[alias_up]:
+            by_name[alias_up].append(idx)
+
+    for alias_rs, target_sname_up in rsid_aliases.items():
+        if alias_rs.lower() not in by_rsid and target_sname_up in by_name:
+            by_rsid[alias_rs.lower()].extend(by_name[target_sname_up])
+
+    _YTREE_CACHE = {
+        "root": root_name,
+        "parents": parents,
+        "children_of": dict(children_of),
+        "ancestor_paths": ancestor_paths,
+        "snps": snps,
+        "by_hg19": dict(by_hg19),
+        "by_hg38": dict(by_hg38),
+        "by_rsid": dict(by_rsid),
+        "by_name": dict(by_name),
+    }
+    return _YTREE_CACHE
+
+
+def _polarize_allele(observed: str, anc: str, der: str) -> str:
+    """Return 'POSITIVE', 'NEGATIVE', or 'AMBIGUOUS' with strand-flip awareness
+    for non-ambiguous (non-A/T, non-C/G) transversion/transition pairs.
     """
-    y_count = len(y_rows)
-    if y_count == 0:
-        return {
-            "status": "no_markers",
-            "y_snps_seen": 0,
-            "terminal_haplogroup": None,
-            "hg_snp": None,
-            "macro_haplogroup": None,
-            "haplogroup_record": None,
-            "derived_snps": [],
-            "ancestral_snps": [],
-            "ancestral_snps_total": 0,
-            "message": "0 Y-chromosome markers found in this raw file.",
-        }
+    if observed == der:
+        return "POSITIVE"
+    if observed == anc:
+        return "NEGATIVE"
 
-    from yhaplo.api.command_line_args import get_command_line_arg_defaults
-    from yhaplo.config import Config
-    from yhaplo.sample import TextSample
+    if frozenset({anc, der}) not in AMBIGUOUS_STRAND_PAIRS:
+        if observed == COMPLEMENT_BASE.get(der):
+            return "POSITIVE"
+        if observed == COMPLEMENT_BASE.get(anc):
+            return "NEGATIVE"
 
-    sorted_positions = sorted(y_rows.keys())
+    return "AMBIGUOUS"
+
+
+def _format_terminal_clade_name(ycc_clade: str, terminal_snp: str | None) -> str:
+    """Format short classic YCC clades directly (e.g., 'G1a1', 'C1b', 'R1b1a2')
+    and deep modern subclades in canonical CladeFinder `<Trunk>-<SNP>` form (e.g., 'C-Z5899').
+    """
+    if ycc_clade in BACKBONE_TRUNKS or len(ycc_clade) <= 6 or not terminal_snp:
+        return ycc_clade
+    trunk = ycc_clade[0]
+    return f"{trunk}-{terminal_snp}"
+
+
+def _build_phylogenetic_breadcrumb(
+    ancestor_chain: list[str],
+    own_pos: dict[str, list[dict[str, Any]]],
+    terminal_display: str,
+) -> list[str]:
+    """Construct an ordered, human-readable phylogenetic path from root to terminal clade."""
+    path_labels: list[str] = []
+    last_idx = len(ancestor_chain) - 1
+
+    for idx, clade in enumerate(ancestor_chain):
+        if idx == last_idx:
+            path_labels.append(terminal_display)
+            continue
+
+        pos_snps = own_pos.get(clade, [])
+        is_structural = clade in ("A0-T", "BT", "CT", "CF", "DE", "F", "GHIJK", "IJK", "K", "P") or len(clade) <= 4
+        if not is_structural and not pos_snps:
+            continue
+
+        if len(clade) > 5 and pos_snps:
+            rep_snp = pos_snps[0]["snp"]
+            path_labels.append(f"{clade} ({rep_snp})")
+        else:
+            path_labels.append(clade)
+
+    return path_labels
+
+
+def _call_ydna_yhaplo_fallback(y_entries: list[tuple[str, int, str]]) -> dict[str, Any] | None:
+    """Secondary fallback to 23andMe `yhaplo` if the primary modern tree finds 0 positive calls."""
+    pos_map = {pos: (mid, geno) for mid, pos, geno in y_entries if pos > 0}
+    if not pos_map:
+        return None
+
+    try:
+        from yhaplo.api.command_line_args import get_command_line_arg_defaults
+        from yhaplo.config import Config
+        from yhaplo.sample import TextSample
+    except ImportError:
+        return None
+
+    sorted_positions = sorted(pos_map.keys())
     header_line = "IND\t" + "\t".join(str(p) for p in sorted_positions)
-    geno_line = "SAMPLE\t" + "\t".join(y_rows[p][1] for p in sorted_positions)
+    geno_line = "SAMPLE\t" + "\t".join(pos_map[p][1] for p in sorted_positions)
 
     tmp_dir = tempfile.mkdtemp(prefix="yhaplo_")
     try:
@@ -572,27 +726,11 @@ def call_ydna_yhaplo(y_rows: dict[int, tuple[str, str]]) -> dict[str, Any]:
             args.data_fp = str(genos_fp)
             args.write_der_snps = True
             args.write_anc_snps = True
-            cfg = Config(
-                command_line_args=args,
-                suppress_output=False,
-                out_dir=tmp_dir,
-            )
+            cfg = Config(command_line_args=args, suppress_output=False, out_dir=tmp_dir)
             TextSample.call_haplogroups(cfg)
 
             if not TextSample.sample_list:
-                return {
-                    "status": "unassigned",
-                    "y_snps_seen": y_count,
-                    "terminal_haplogroup": None,
-                    "hg_snp": None,
-                    "macro_haplogroup": None,
-                    "haplogroup_record": None,
-                    "derived_snps": [],
-                    "ancestral_snps": [],
-                    "ancestral_snps_total": 0,
-                    "message": "yhaplo could not assign a Y-DNA haplogroup from the available markers.",
-                }
-
+                return None
             sample = TextSample.sample_list[0]
             terminal_hg = sample.haplogroup
             hg_snp = sample.hg_snp_obs or sample.hg_snp
@@ -601,78 +739,324 @@ def call_ydna_yhaplo(y_rows: dict[int, tuple[str, str]]) -> dict[str, Any]:
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    # If yhaplo fell back to root 'A' with 0 derived SNPs, no diagnostic derived Y alleles were present
-    if terminal_hg == "A" and len(der_list) == 0:
-        return {
-            "status": "unassigned",
-            "y_snps_seen": y_count,
-            "terminal_haplogroup": None,
-            "hg_snp": None,
-            "macro_haplogroup": None,
-            "haplogroup_record": None,
-            "derived_snps": [],
-            "ancestral_snps": [
-                {
-                    "snp": s.label_cleaned,
-                    "haplogroup": s.node.haplogroup,
-                    "position": s.position,
-                    "ancestral": s.ancestral,
-                    "derived": s.derived,
-                    "observed": y_rows.get(s.position, ("", s.ancestral))[1],
-                    "rsid": y_rows.get(s.position, ("", ""))[0],
-                }
-                for s in anc_list[:20]
-            ],
-            "ancestral_snps_total": len(anc_list),
-            "message": (
-                f"Scanned {y_count} Y-chromosome markers, but 0 derived ISOGG alleles were observed."
-            ),
-        }
+    if terminal_hg in ("A", "BT") and len(der_list) == 0:
+        return None
 
-    derived_snps = [
+    pos_snps = [
         {
             "snp": s.label_cleaned,
             "haplogroup": s.node.haplogroup,
             "position": s.position,
             "ancestral": s.ancestral,
             "derived": s.derived,
-            "observed": y_rows.get(s.position, ("", s.derived))[1],
-            "rsid": y_rows.get(s.position, ("", ""))[0],
+            "observed": pos_map.get(s.position, ("", s.derived))[1],
+            "rsid": pos_map.get(s.position, ("", ""))[0],
         }
         for s in der_list
     ]
-
-    ancestral_snps = [
+    neg_snps = [
         {
             "snp": s.label_cleaned,
             "haplogroup": s.node.haplogroup,
             "position": s.position,
             "ancestral": s.ancestral,
             "derived": s.derived,
-            "observed": y_rows.get(s.position, ("", s.ancestral))[1],
-            "rsid": y_rows.get(s.position, ("", ""))[0],
+            "observed": pos_map.get(s.position, ("", s.ancestral))[1],
+            "rsid": pos_map.get(s.position, ("", ""))[0],
         }
         for s in anc_list[:24]
     ]
-
-    macro_id, macro_record = resolve_macro_haplogroup(terminal_hg, "Y-DNA")
+    macro_id, macro_rec = resolve_macro_haplogroup(terminal_hg, "Y-DNA")
+    term_snp = pos_snps[-1]["snp"] if pos_snps else None
 
     return {
         "status": "called",
-        "y_snps_seen": y_count,
+        "engine": "yhaplo_fallback",
+        "y_snps_seen": len(y_entries),
+        "y_snps_in_file": len(y_entries),
+        "y_snps_matched": len(der_list) + len(anc_list),
+        "detected_build": "GRCh37",
         "terminal_haplogroup": terminal_hg,
+        "terminal_snp": term_snp,
+        "ycc_clade": terminal_hg,
         "hg_snp": hg_snp,
         "macro_haplogroup": macro_id,
-        "haplogroup_record": macro_record,
-        "derived_snps": derived_snps,
-        "ancestral_snps": ancestral_snps,
+        "haplogroup_record": macro_rec,
+        "phylogenetic_path": [terminal_hg],
+        "positive_snps": pos_snps,
+        "negative_snps": neg_snps,
+        "negative_snps_total": len(anc_list),
+        "derived_snps": pos_snps,
+        "ancestral_snps": neg_snps,
         "ancestral_snps_total": len(anc_list),
-        "message": f"Assigned Y-DNA {terminal_hg} ({hg_snp}) via yhaplo ({len(derived_snps)} derived SNPs on path).",
+        "message": f"Assigned Y-DNA {terminal_hg} ({hg_snp}) via yhaplo fallback.",
+    }
+
+
+def call_ydna_modern(y_entries: list[tuple[str, int, str]]) -> dict[str, Any]:
+    """CladeFinder / Yleaf-style dual-build Y-DNA phylogenetic caller."""
+    y_total = len(y_entries)
+    if y_total == 0:
+        return {
+            "status": "no_markers",
+            "engine": "modern_ytree",
+            "y_snps_seen": 0,
+            "y_snps_in_file": 0,
+            "y_snps_matched": 0,
+            "detected_build": "unknown",
+            "terminal_haplogroup": None,
+            "terminal_snp": None,
+            "ycc_clade": None,
+            "hg_snp": None,
+            "macro_haplogroup": None,
+            "haplogroup_record": None,
+            "phylogenetic_path": [],
+            "positive_snps": [],
+            "negative_snps": [],
+            "negative_snps_total": 0,
+            "derived_snps": [],
+            "ancestral_snps": [],
+            "ancestral_snps_total": 0,
+            "message": "0 Y-chromosome markers found in this raw file.",
+        }
+
+    idx = get_modern_ytree_index()
+    snps: list[list[Any]] = idx["snps"]
+    by_hg19: dict[int, list[int]] = idx["by_hg19"]
+    by_hg38: dict[int, list[int]] = idx["by_hg38"]
+    by_rsid: dict[str, list[int]] = idx["by_rsid"]
+    by_name: dict[str, list[int]] = idx["by_name"]
+    ancestor_paths: dict[str, list[str]] = idx["ancestor_paths"]
+    children_of: dict[str, list[str]] = idx["children_of"]
+
+    # 1. Automatic Genome Build Detection (GRCh37 vs. GRCh38 vs. rsID-matched)
+    hg19_hits = sum(1 for _, pos, _ in y_entries if pos > 0 and pos in by_hg19)
+    hg38_hits = sum(1 for _, pos, _ in y_entries if pos > 0 and pos in by_hg38)
+
+    if hg38_hits > hg19_hits and hg38_hits > 0:
+        detected_build = "GRCh38"
+        primary_pos_map = by_hg38
+    elif hg19_hits > 0:
+        detected_build = "GRCh37"
+        primary_pos_map = by_hg19
+    else:
+        detected_build = "rsID-matched"
+        primary_pos_map = {}
+
+    # 2. Triple-Key Matching (Detected build position -> rsID fallback -> SNP name fallback)
+    # Deduplicate observations per (clade, snp_name)
+    own_pos: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    own_neg: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    seen_clade_snp: set[tuple[str, str]] = set()
+    y_rows_matched = 0
+
+    for marker_id, pos, obs_base in y_entries:
+        m_low = marker_id.lower()
+        m_up = marker_id.upper()
+
+        candidate_idxs: list[int] = []
+        if pos > 0 and pos in primary_pos_map:
+            candidate_idxs = primary_pos_map[pos]
+        elif m_low in by_rsid:
+            candidate_idxs = by_rsid[m_low]
+        elif m_up in by_name:
+            candidate_idxs = by_name[m_up]
+
+        if not candidate_idxs:
+            continue
+
+        matched_any_polarized = False
+        for s_idx in candidate_idxs:
+            sname, clade, anc, der, pos19, pos38, tree_rsid = snps[s_idx]
+            if (clade, sname) in seen_clade_snp:
+                matched_any_polarized = True
+                continue
+
+            polarity = _polarize_allele(obs_base, anc, der)
+            if polarity == "AMBIGUOUS":
+                continue
+
+            matched_any_polarized = True
+            seen_clade_snp.add((clade, sname))
+            report_pos = (
+                pos
+                if pos > 0
+                else (pos38 if detected_build == "GRCh38" and pos38 > 0 else pos19)
+            )
+            snp_rec = {
+                "snp": sname,
+                "haplogroup": clade,
+                "position": report_pos,
+                "ancestral": anc,
+                "derived": der,
+                "observed": obs_base,
+                "rsid": marker_id if m_low.startswith("rs") else tree_rsid,
+            }
+            if polarity == "POSITIVE":
+                own_pos[clade].append(snp_rec)
+            else:
+                own_neg[clade].append(snp_rec)
+
+        if matched_any_polarized:
+            y_rows_matched += 1
+
+    # 3. CladeFinder-Style Phylogenetic Scoring across all candidate clades with `clade_pos >= 1`
+    best_clade: str | None = None
+    best_score_tuple: tuple[float, int, int] = (-1e9, -1, -1)
+
+    # Precompute downstream positive counts for tie-breaking / confidence
+    downstream_pos_count: dict[str, int] = defaultdict(int)
+    for c_with_pos, plist in own_pos.items():
+        anc_chain = ancestor_paths.get(c_with_pos, [])
+        for strict_anc in anc_chain[:-1]:
+            downstream_pos_count[strict_anc] += len(plist)
+
+    for clade, clade_pos_list in own_pos.items():
+        if not clade_pos_list:
+            continue
+        anc_chain = ancestor_paths.get(clade)
+        if not anc_chain:
+            continue
+
+        path_pos = 0
+        path_neg = 0
+        contradicted_ancestors = 0
+
+        for anc in anc_chain:
+            a_pos = len(own_pos.get(anc, []))
+            a_neg = len(own_neg.get(anc, []))
+            path_pos += a_pos
+            path_neg += a_neg
+            # If a strict ancestor clade tested NEGATIVE (>=1 negative, 0 positive),
+            # penalize heavily so a single noisy downstream SNP never hijacks a ruled-out trunk.
+            if anc != clade and a_pos == 0 and a_neg >= 1:
+                contradicted_ancestors += 1
+
+        depth = len(anc_chain)
+        clade_pos = len(clade_pos_list)
+        down_pos = downstream_pos_count.get(clade, 0)
+
+        score = (
+            (path_pos * 3.0)
+            - (path_neg * 5.0)
+            - (contradicted_ancestors * 15.0)
+            + (depth * 0.25)
+            + (clade_pos * 0.5)
+            + (min(down_pos, 3) * 0.1)
+        )
+
+        # Require net positive phylogenetic support
+        if score <= 0:
+            continue
+
+        candidate_key = (round(score, 4), depth, clade_pos)
+        if candidate_key > best_score_tuple:
+            best_score_tuple = candidate_key
+            best_clade = clade
+
+    # Secondary fallback to yhaplo if modern tree matched 0 positive clades
+    if best_clade is None:
+        fallback = _call_ydna_yhaplo_fallback(y_entries)
+        if fallback is not None:
+            return fallback
+
+        all_neg = [s for nlist in own_neg.values() for s in nlist]
+        return {
+            "status": "unassigned",
+            "engine": "modern_ytree",
+            "y_snps_seen": y_total,
+            "y_snps_in_file": y_total,
+            "y_snps_matched": y_rows_matched,
+            "detected_build": detected_build,
+            "terminal_haplogroup": None,
+            "terminal_snp": None,
+            "ycc_clade": None,
+            "hg_snp": None,
+            "macro_haplogroup": None,
+            "haplogroup_record": None,
+            "phylogenetic_path": [],
+            "positive_snps": [],
+            "negative_snps": all_neg[:24],
+            "negative_snps_total": len(all_neg),
+            "derived_snps": [],
+            "ancestral_snps": all_neg[:24],
+            "ancestral_snps_total": len(all_neg),
+            "message": (
+                f"Parsed {y_total} Y-chromosome markers ({y_rows_matched} matched {detected_build} tree), "
+                "but 0 derived phylogenetic clades passed validation."
+            ),
+        }
+
+    winning_chain = ancestor_paths[best_clade]
+    terminal_pos_snps = own_pos[best_clade]
+    terminal_snp = terminal_pos_snps[0]["snp"] if terminal_pos_snps else None
+    terminal_display = _format_terminal_clade_name(best_clade, terminal_snp)
+    trunk_letter = (
+        best_clade[0]
+        if best_clade not in BACKBONE_TRUNKS and best_clade
+        else best_clade
+    )
+    hg_snp_label = f"{trunk_letter}-{terminal_snp}" if terminal_snp else terminal_display
+
+    # Collect positive SNPs along the winning root-to-terminal lineage
+    positive_snps: list[dict[str, Any]] = []
+    for anc in winning_chain:
+        positive_snps.extend(own_pos.get(anc, []))
+
+    # Collect informative negative SNPs:
+    # 1) Direct child branches below `best_clade` (explains why call didn't go deeper)
+    # 2) Major ruled-out sibling/macro branches (e.g., J-M304-, R1b-M269-, E-M96-, I-M170-)
+    direct_children = set(children_of.get(best_clade, []))
+    winning_set = set(winning_chain)
+
+    child_negatives: list[dict[str, Any]] = []
+    sibling_negatives: list[dict[str, Any]] = []
+    total_negatives = 0
+
+    for n_clade, n_list in own_neg.items():
+        total_negatives += len(n_list)
+        if n_clade in direct_children or n_clade.startswith(best_clade):
+            child_negatives.extend(n_list)
+        elif n_clade not in winning_set:
+            sibling_negatives.extend(n_list)
+
+    # Sort sibling negatives so major short macro-clades (J, R1b, E, I1, G2a) appear first
+    sibling_negatives.sort(key=lambda s: (len(s["haplogroup"]), s["snp"]))
+    negative_snps = (child_negatives + sibling_negatives)[:30]
+
+    breadcrumb = _build_phylogenetic_breadcrumb(winning_chain, own_pos, terminal_display)
+    macro_id, macro_record = resolve_macro_haplogroup(best_clade, "Y-DNA")
+
+    return {
+        "status": "called",
+        "engine": "modern_ytree",
+        "y_snps_seen": y_total,
+        "y_snps_in_file": y_total,
+        "y_snps_matched": y_rows_matched,
+        "detected_build": detected_build,
+        "terminal_haplogroup": terminal_display,
+        "terminal_snp": terminal_snp,
+        "ycc_clade": best_clade,
+        "hg_snp": hg_snp_label,
+        "macro_haplogroup": macro_id,
+        "haplogroup_record": macro_record,
+        "phylogenetic_path": breadcrumb,
+        "positive_snps": positive_snps,
+        "negative_snps": negative_snps,
+        "negative_snps_total": total_negatives,
+        # Backward-compatible aliases
+        "derived_snps": positive_snps,
+        "ancestral_snps": negative_snps,
+        "ancestral_snps_total": total_negatives,
+        "message": (
+            f"Assigned Y-DNA {terminal_display} ({hg_snp_label}) on {detected_build} "
+            f"({len(positive_snps)} positive lineage SNPs across {y_rows_matched} matched markers)."
+        ),
     }
 
 
 # ============================================================================
-# STEP 2B: Real mtDNA Caller (PhyloTree 17 rCRS / RSRS)
+# Real mtDNA Caller (PhyloTree 17 rCRS / RSRS)
 # ============================================================================
 
 
@@ -685,9 +1069,6 @@ def _read_fasta_sequence(path: Path) -> str:
 
 
 def get_phylotree17_index() -> dict[str, Any]:
-    """Load and cache all 5,435 clades of PhyloTree Build 17 with rCRS/RSRS references
-    and HaploGrep mutation weights.
-    """
     global _PHYLOTREE_CACHE
     if _PHYLOTREE_CACHE is not None:
         return _PHYLOTREE_CACHE
@@ -733,7 +1114,6 @@ def get_phylotree17_index() -> dict[str, Any]:
                     cur_expected[pos] = (base, name or "mtMRCA")
 
         if name and name != "mtMRCA":
-            # Build list of evolutionary derived mutations (differing from RSRS) + own back-mutations
             lineage_muts: list[tuple[int, str, str, float]] = []
             own_pos_set = {pos for pos, _ in own_snps}
             for pos, (base, origin_clade) in cur_expected.items():
@@ -768,9 +1148,6 @@ def get_phylotree17_index() -> dict[str, Any]:
 
 
 def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any]:
-    """Score normalized MT markers against all 5,435 clades in PhyloTree Build 17.
-    ALWAYS returns an explicit `mtdna` result dictionary.
-    """
     mt_count = len(mt_rows)
     if mt_count == 0:
         return {
@@ -793,18 +1170,16 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
 
     obs: dict[int, str] = {pos: allele for pos, (_, allele) in mt_rows.items()}
 
-    # 1. Compute observed differences from rCRS (NC_012920)
     rcrs_diffs: list[str] = []
     for pos in sorted(obs.keys()):
         base = obs[pos]
         if base != rcrs_seq[pos - 1]:
             rcrs_diffs.append(f"{pos}{base}")
 
-    # 2. Sample's observed non-RSRS derived alleles + weights
     sample_derived: dict[int, tuple[str, float]] = {}
     for pos, base in obs.items():
         rsrs_base = rsrs_seq[pos - 1]
-        if rsrs_base in VALID_MT_BASES and base != rsrs_base:
+        if rsrs_base in VALID_NUCLEOTIDES and base != rsrs_base:
             sample_derived[pos] = (base, weights.get(f"{pos}{base}", 10.0))
 
     total_sample_derived_weight = sum(w for _, w in sample_derived.values())
@@ -815,8 +1190,6 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
     best_matched_muts: list[tuple[int, str, str, float]] = []
 
     for clade in clades:
-        # Require at least one defining mutation on the terminal branch itself to be
-        # typed and observed in `obs` so microarray chips never over-call untyped leaves.
         own_snps: list[tuple[int, str]] = clade["own_snps"]
         if not own_snps or not any(obs.get(pos) == base for pos, base in own_snps):
             continue
@@ -838,7 +1211,6 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
         if w_found <= 0.0 or w_expected <= 0.0:
             continue
 
-        # Weight of sample derived alleles NOT explained by this clade
         w_extra = sum(
             w
             for pos, (_, w) in sample_derived.items()
@@ -864,11 +1236,6 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
             best_matched_muts = matched_muts
 
     if best_clade is None:
-        # Fallback if markers were present but none matched any PhyloTree branch SNP
-        msg = (
-            f"Scanned {mt_count} mitochondrial (MT) markers ({len(rcrs_diffs)} rCRS differences), "
-            "but no diagnostic PhyloTree 17 clade-defining SNPs were matched."
-        )
         return {
             "status": "unassigned",
             "mt_snps_seen": mt_count,
@@ -880,13 +1247,15 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
             ),
             "derived_snps": [],
             "rcrs_differences": rcrs_diffs[:40],
-            "message": msg,
+            "message": (
+                f"Scanned {mt_count} mitochondrial (MT) markers ({len(rcrs_diffs)} rCRS differences), "
+                "but no diagnostic PhyloTree 17 clade-defining SNPs were matched."
+            ),
         }
 
     terminal_hg = best_clade["name"]
     macro_id, macro_record = resolve_macro_haplogroup(terminal_hg, "mtDNA")
 
-    # Sort matched SNPs putting deeper/clade-defining mutations first
     best_matched_muts.sort(key=lambda item: (-item[3], item[0]))
     derived_snps = [
         {
@@ -928,20 +1297,17 @@ def parse_raw_dna_stream(
     filename: str,
     sex: str = "male",
 ) -> dict[str, Any]:
-    """Normalize any consumer raw DNA file and run real `yhaplo` (when `sex == 'male'`)
-    plus real PhyloTree 17 mtDNA calling.
-    """
     norm_sex = (sex or "").strip().lower()
     if norm_sex not in ("male", "female"):
         raise ValueError("Biological sex must be 'male' or 'female'.")
 
     converted = convert_raw_dna_content(content_bytes, filename)
-    y_rows: dict[int, tuple[str, str]] = converted["y_rows"]
+    y_entries: list[tuple[str, int, str]] = converted["y_entries"]
     mt_rows: dict[int, tuple[str, str]] = converted["mt_rows"]
 
     ydna_result: dict[str, Any] | None = None
     if norm_sex == "male":
-        ydna_result = call_ydna_yhaplo(y_rows)
+        ydna_result = call_ydna_modern(y_entries)
 
     mtdna_result = call_mtdna_phylotree17(mt_rows)
 
@@ -957,15 +1323,14 @@ def parse_raw_dna_stream(
         "detected_format": converted["detected_format"],
         "sex": norm_sex,
         "total_snps_scanned": converted["total_snps_scanned"],
-        "y_snps_seen": len(y_rows),
+        "y_snps_seen": len(y_entries),
         "mt_snps_seen": len(mt_rows),
         "ydna": ydna_result,
         "mtdna": mtdna_result,
         "predicted_haplogroup": primary_hap,
         "disclaimer": (
-            "100% local phylogenetic analysis using 23andMe yhaplo (ISOGG Y-DNA tree) and "
-            "PhyloTree Build 17 (5,435 mtDNA clades vs. rCRS/RSRS). Consumer microarray chips "
-            "type a subset of phylogenetic sites; high-coverage sequencing (Big Y-700 / full mtDNA) "
-            "resolves private terminal branches."
+            "100% local phylogenetic analysis using the dual-build GRCh37/GRCh38 ISOGG/Yleaf Y-DNA tree "
+            "(9,846 clades, 73,981 SNPs) and PhyloTree Build 17 (5,435 mtDNA clades vs. rCRS/RSRS). "
+            "Consumer microarray chips type a subset of phylogenetic sites; WGS / Big Y-700 resolves private terminal branches."
         ),
     }

@@ -72,7 +72,8 @@ export default function DnaPanel({
     null
   );
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [showAncestralSnps, setShowAncestralSnps] = useState(false);
+  const [showPositiveSnps, setShowPositiveSnps] = useState(true);
+  const [showNegativeSnps, setShowNegativeSnps] = useState(false);
 
   useEffect(() => {
     fetchHaplogroups()
@@ -145,7 +146,8 @@ export default function DnaPanel({
     setIsUploading(true);
     setUploadError(null);
     setUploadResult(null);
-    setShowAncestralSnps(false);
+    setShowPositiveSnps(true);
+    setShowNegativeSnps(false);
     try {
       const res = await uploadRawDna(file, sex);
       setUploadResult(res);
@@ -524,8 +526,7 @@ export default function DnaPanel({
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
             <div>
               <span className="font-semibold">100% Local Processing:</span>{" "}
-              Normalized &amp; analyzed locally via 23andMe{" "}
-              <code className="font-mono text-[10px]">yhaplo</code> + PhyloTree
+              Dual-build GRCh37/GRCh38 Y-DNA tree (73,981 SNPs) + PhyloTree
               17—never sent to external servers.
             </div>
           </div>
@@ -559,7 +560,7 @@ export default function DnaPanel({
               >
                 <span className="font-medium">Male — Y-DNA + mtDNA</span>
                 <span className="font-mono text-[10px] text-[#d8b4fe]">
-                  yhaplo + PhyloTree 17
+                  Dual-Build Y-Tree + PhyloTree 17
                 </span>
               </button>
 
@@ -675,10 +676,10 @@ export default function DnaPanel({
 
               {/* Y-DNA Result Card (only when sex === 'male') */}
               {uploadResult.sex === "male" && uploadResult.ydna && (
-                <div className="rounded-xl border border-[#e879f9]/40 bg-[#e879f9]/10 p-3 space-y-2 text-xs">
+                <div className="rounded-xl border border-[#e879f9]/40 bg-[#e879f9]/10 p-3 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5d0fe]">
-                      Paternal Y-DNA · yhaplo
+                      Paternal Y-DNA · Modern Y-Tree
                     </span>
                     {uploadResult.ydna.haplogroup_record && (
                       <button
@@ -703,6 +704,27 @@ export default function DnaPanel({
                     )}
                   </div>
 
+                  {/* Build & Matched Y-SNP Telemetry Bar */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {uploadResult.ydna.detected_build &&
+                      uploadResult.ydna.detected_build !== "unknown" && (
+                        <span className="rounded border border-[#e879f9]/35 bg-black/35 px-2 py-0.5 font-mono text-[9.5px] text-[#f5d0fe]">
+                          Build: {uploadResult.ydna.detected_build}
+                        </span>
+                      )}
+                    <span className="rounded border border-white/12 bg-black/30 px-2 py-0.5 font-mono text-[9.5px] text-[#c5c0b4]">
+                      {(
+                        uploadResult.ydna.y_snps_matched ?? 0
+                      ).toLocaleString()}{" "}
+                      /{" "}
+                      {(
+                        uploadResult.ydna.y_snps_in_file ??
+                        uploadResult.ydna.y_snps_seen
+                      ).toLocaleString()}{" "}
+                      Y-SNPs matched
+                    </span>
+                  </div>
+
                   {uploadResult.ydna.status === "called" &&
                   uploadResult.ydna.terminal_haplogroup ? (
                     <>
@@ -710,9 +732,9 @@ export default function DnaPanel({
                         <span className="font-serif text-lg font-semibold text-[#f5efe2]">
                           {uploadResult.ydna.terminal_haplogroup}
                         </span>
-                        {uploadResult.ydna.hg_snp && (
-                          <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] text-[#f5d0fe]">
-                            {uploadResult.ydna.hg_snp}
+                        {uploadResult.ydna.terminal_snp && (
+                          <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                            +{uploadResult.ydna.terminal_snp}
                           </span>
                         )}
                         {uploadResult.ydna.macro_haplogroup && (
@@ -729,47 +751,109 @@ export default function DnaPanel({
                         </div>
                       )}
 
-                      {uploadResult.ydna.derived_snps.length > 0 && (
-                        <div>
-                          <div className="font-mono text-[9px] uppercase tracking-wider text-[#c5c0b4]">
-                            Derived SNPs on Path (
-                            {uploadResult.ydna.derived_snps.length})
+                      {/* Phylogenetic Path Breadcrumb */}
+                      {uploadResult.ydna.phylogenetic_path &&
+                        uploadResult.ydna.phylogenetic_path.length > 0 && (
+                          <div className="rounded-lg border border-white/10 bg-black/30 p-2">
+                            <div className="font-mono text-[9px] uppercase tracking-wider text-[#9c9789]">
+                              Phylogenetic Path
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[10px] leading-relaxed text-[#d4cfc4]">
+                              {uploadResult.ydna.phylogenetic_path.map(
+                                (step, idx, arr) => {
+                                  const isLast = idx === arr.length - 1;
+                                  return (
+                                    <span
+                                      key={`${step}-${idx}`}
+                                      className="inline-flex items-center gap-1"
+                                    >
+                                      <span
+                                        className={
+                                          isLast
+                                            ? "rounded bg-[#e879f9]/25 px-1.5 py-0.2 font-semibold text-[#fae8ff]"
+                                            : "text-[#c5c0b4]"
+                                        }
+                                      >
+                                        {step}
+                                      </span>
+                                      {!isLast && (
+                                        <span className="text-[#7f7b70]">
+                                          →
+                                        </span>
+                                      )}
+                                    </span>
+                                  );
+                                }
+                              )}
+                            </div>
                           </div>
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {uploadResult.ydna.derived_snps.map((s) => (
-                              <span
-                                key={`${s.position}-${s.snp}`}
-                                className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-[#f5d0fe]"
-                              >
-                                {s.snp} ({s.haplogroup}: {s.ancestral}→
-                                {s.observed})
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                        )}
 
-                      {uploadResult.ydna.ancestral_snps_total > 0 && (
+                      {/* Expandable Positive (+) Lineage SNPs (Green) */}
+                      {(uploadResult.ydna.positive_snps ??
+                        uploadResult.ydna.derived_snps
+                      ).length > 0 && (
                         <div>
                           <button
                             type="button"
-                            onClick={() =>
-                              setShowAncestralSnps((prev) => !prev)
-                            }
-                            className="font-mono text-[10px] text-[#b8b3a6] underline decoration-white/25 underline-offset-2 hover:text-white"
+                            onClick={() => setShowPositiveSnps((prev) => !prev)}
+                            className="font-mono text-[10px] text-emerald-300 underline decoration-emerald-400/35 underline-offset-2 hover:text-emerald-200"
                           >
-                            {showAncestralSnps ? "Hide" : "Show"} ancestral
-                            branch SNPs tested (
-                            {uploadResult.ydna.ancestral_snps_total})
+                            {showPositiveSnps ? "Hide" : "Show"} Positive (+)
+                            lineage SNPs (
+                            {
+                              (
+                                uploadResult.ydna.positive_snps ??
+                                uploadResult.ydna.derived_snps
+                              ).length
+                            }
+                            )
                           </button>
-                          {showAncestralSnps && (
+                          {showPositiveSnps && (
                             <div className="mt-1.5 flex flex-wrap gap-1">
-                              {uploadResult.ydna.ancestral_snps.map((s) => (
+                              {(
+                                uploadResult.ydna.positive_snps ??
+                                uploadResult.ydna.derived_snps
+                              ).map((s) => (
                                 <span
-                                  key={`anc-${s.position}-${s.snp}`}
-                                  className="rounded border border-white/10 bg-black/25 px-1.5 py-0.5 font-mono text-[9px] text-[#9c9789]"
+                                  key={`pos-${s.haplogroup}-${s.snp}`}
+                                  className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-200"
                                 >
-                                  {s.snp} ({s.haplogroup}: {s.observed} anc)
+                                  +{s.snp} ({s.haplogroup}: {s.ancestral}→
+                                  {s.observed})
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Expandable Negative (-) Sibling/Downstream SNPs (Red) */}
+                      {(uploadResult.ydna.negative_snps_total ??
+                        uploadResult.ydna.ancestral_snps_total) > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setShowNegativeSnps((prev) => !prev)}
+                            className="font-mono text-[10px] text-rose-300/90 underline decoration-rose-400/35 underline-offset-2 hover:text-rose-200"
+                          >
+                            {showNegativeSnps ? "Hide" : "Show"} Negative (-)
+                            ruled-out branch SNPs (
+                            {uploadResult.ydna.negative_snps_total ??
+                              uploadResult.ydna.ancestral_snps_total}
+                            )
+                          </button>
+                          {showNegativeSnps && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {(
+                                uploadResult.ydna.negative_snps ??
+                                uploadResult.ydna.ancestral_snps
+                              ).map((s) => (
+                                <span
+                                  key={`neg-${s.haplogroup}-${s.snp}`}
+                                  className="rounded border border-rose-400/30 bg-rose-500/12 px-1.5 py-0.5 font-mono text-[9px] text-rose-200"
+                                >
+                                  -{s.snp} ({s.haplogroup}: {s.observed})
                                 </span>
                               ))}
                             </div>

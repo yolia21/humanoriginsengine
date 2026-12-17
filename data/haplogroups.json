@@ -152,6 +152,49 @@
     "summary": "Y-DNA haplogroup E1b1b (M215/M35) originated in Northeast Africa and spread across the Horn of Africa, North Africa (Maghreb), the Levant, and the Balkans, frequently correlating with early Afro-Asiatic dispersals."
   },
   {
+    "id": "G1",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau / Zagros Highlands",
+    "origin_coords": [52.5, 32.5],
+    "estimated_age_ybp": 26000,
+    "key_snps": [
+      { "name": "M285", "rsid": "rs13447378", "derived": "C" },
+      { "name": "M342", "rsid": "rs368036847", "derived": "T" },
+      { "name": "CTS11562", "rsid": "rs927655971", "derived": "A" }
+    ],
+    "dispersal_waypoints": [
+      [52.5, 32.5],
+      [45.0, 36.5],
+      [36.5, 33.5],
+      [66.5, 42.5],
+      [73.5, 48.0]
+    ],
+    "linked_migration_ids": ["silk-road-corridors", "turkic-steppe-migrations"],
+    "summary": "Y-DNA haplogroup G1 (G-M285/M342) originated on or near the Iranian Plateau (~26,000 YBP, TMRCA ~19,000 YBP) and dispersed westward into Mesopotamia, the Levant, and Anatolia, southward toward northwestern South Asia, and northeastward onto the Kazakh Steppe (notably among the Argyn clan)."
+  },
+  {
+    "id": "G1a1",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau / Near East & Steppe",
+    "origin_coords": [51.5, 33.5],
+    "estimated_age_ybp": 18500,
+    "key_snps": [
+      { "name": "P20", "rsid": "rs3907", "derived": "T" },
+      { "name": "Z3043", "rsid": "rs769244679", "derived": "T" },
+      { "name": "Z3175", "rsid": "rs761185821", "derived": "G" },
+      { "name": "L201", "rsid": "rs775551806", "derived": "T" }
+    ],
+    "dispersal_waypoints": [
+      [51.5, 33.5],
+      [44.5, 38.5],
+      [35.5, 33.0],
+      [68.0, 44.0],
+      [25.0, 48.5]
+    ],
+    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
+    "summary": "Y-DNA haplogroup G1a1 (G-P20 / G-Z3043 / G-Z3175, descending from G1-M285 and G1a-CTS11562) diversified across the Iranian plateau, the South Caucasus, the Levant, Central Asia, and historical Near Eastern and Ashkenazi/Mediterranean diasporas."
+  },
+  {
     "id": "G2a",
     "type": "Y-DNA",
     "origin_region": "Anatolia / Caucasus",

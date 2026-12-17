@@ -205,11 +205,21 @@ export interface YdnaSnpCall {
 
 export interface YdnaCallResult {
   status: "called" | "no_markers" | "unassigned";
+  engine?: string;
   y_snps_seen: number;
+  y_snps_in_file: number;
+  y_snps_matched: number;
+  detected_build: string;
   terminal_haplogroup: string | null;
+  terminal_snp: string | null;
+  ycc_clade?: string | null;
   hg_snp: string | null;
   macro_haplogroup: string | null;
   haplogroup_record: HaplogroupRecord | null;
+  phylogenetic_path: string[];
+  positive_snps: YdnaSnpCall[];
+  negative_snps: YdnaSnpCall[];
+  negative_snps_total: number;
   derived_snps: YdnaSnpCall[];
   ancestral_snps: YdnaSnpCall[];
   ancestral_snps_total: number;

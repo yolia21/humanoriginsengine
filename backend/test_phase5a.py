@@ -122,7 +122,7 @@ def test_ancestrydna_5col_and_zero_mt_myheritage() -> None:
     assert res["y_snps_seen"] == 2
     assert res["mt_snps_seen"] == 5
     assert res["ydna"] is not None
-    assert res["ydna"]["terminal_haplogroup"].startswith("R1b"), f"Got {res['ydna']}"
+    assert res["ydna"]["terminal_haplogroup"] in ("R-M269", "R1b1a2", "R1b1a1b"), f"Got {res['ydna']}"
     assert res["ydna"]["macro_haplogroup"] == "R1b"
     assert res["mtdna"]["terminal_haplogroup"] == "U5", f"Got {res['mtdna']}"
     assert res["mtdna"]["macro_haplogroup"] == "U5"
