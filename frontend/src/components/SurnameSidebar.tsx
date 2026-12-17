@@ -8,31 +8,65 @@ import {
   Loader2,
   MapPin,
   Search,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
-import { searchSurnames, type SurnameResult } from "@/lib/api";
+import {
+  aiLookupSurname,
+  searchSurnames,
+  type SurnameAiLookupResponse,
+  type SurnameAiRegion,
+  type SurnameResult,
+} from "@/lib/api";
 
-const QUICK_QUERIES = ["Smith", "Ali", "Khan", "Wang", "Garcia"];
+const QUICK_QUERIES = ["Smith", "Ali", "Khan", "Nguyen", "Garcia"];
 
-interface SurnameSidebarProps {
+function formatCensusDemographics(item: SurnameResult): string | null {
+  const groups: { label: string; val: number | null | undefined }[] = [
+    { label: "White", val: item.pct_white },
+    { label: "Black", val: item.pct_black },
+    { label: "Hispanic", val: item.pct_hispanic },
+    { label: "Asian/PI", val: item.pct_api },
+    { label: "Native", val: item.pct_aian },
+    { label: "2+ Races", val: item.pct_2prace },
+  ];
+  const valid = groups
+    .filter((g): g is { label: string; val: number } => typeof g.val === "number" && g.val >= 2.0)
+    .sort((a, b) => b.val - a.val)
+    .slice(0, 2);
+
+  if (valid.length === 0) return null;
+  return valid.map((g) => `${g.val.toFixed(1)}% ${g.label}`).join(" · ");
+}
+
+interface SurnameSearchPanelProps {
   selectedSurname: SurnameResult | null;
   onSelectSurname: (result: SurnameResult) => void;
 }
 
-export default function SurnameSidebar({
+export function SurnameSearchPanel({
   selectedSurname,
   onSelectSurname,
-}: SurnameSidebarProps) {
-  const [isOpen, setIsOpen] = useState(true);
+}: SurnameSearchPanelProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SurnameResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
+  // Gemini AI fallback state
+  const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
+  const [aiResult, setAiResult] = useState<SurnameAiLookupResponse | null>(
+    null
+  );
+  const [aiError, setAiError] = useState<string | null>(null);
+
   useEffect(() => {
     const trimmed = query.trim();
+    setAiResult(null);
+    setAiError(null);
+
     if (!trimmed) {
       setResults([]);
       setError(null);
@@ -64,9 +98,329 @@ export default function SurnameSidebar({
     };
   }, [query]);
 
+  const handleSelectAiRegion = (
+    surnameLabel: string,
+    region: SurnameAiRegion,
+    idx: number
+  ) => {
+    onSelectSurname({
+      id: -(idx + 1),
+      surname: surnameLabel,
+      romanized_name: surnameLabel,
+      localized_name: null,
+      country_code: "AI",
+      country_name: region.name,
+      rank: null,
+      count: null,
+      percent: null,
+      name_group: "AI-Inferred",
+      custom_lng: region.lng,
+      custom_lat: region.lat,
+      is_ai_inferred: true,
+    });
+  };
+
+  const handleAnalyzeWithAi = async () => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setIsAnalyzingAi(true);
+    setAiError(null);
+    try {
+      const res = await aiLookupSurname(trimmed);
+      setAiResult(res);
+      if (res.primary_regions.length > 0) {
+        handleSelectAiRegion(res.surname, res.primary_regions[0], 0);
+      }
+    } catch (err) {
+      setAiError(
+        (err as Error).message || "Unable to analyze surname with AI."
+      );
+    } finally {
+      setIsAnalyzingAi(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Search Box */}
+      <div className="border-b border-white/10 px-4 py-3.5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c9789]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search 164k+ surnames (Smith, Ali, Khan)…"
+            aria-label="Search global surnames"
+            className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2.5 pl-9 pr-9 text-sm text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#d8b56c]/60 focus:bg-white/[0.08]"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#9c9789] hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Quick-search pills */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7f7b70]">
+            Try:
+          </span>
+          {QUICK_QUERIES.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => setQuery(sample)}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-[#c5c0b4] transition hover:border-[#d8b56c]/50 hover:bg-[#d8b56c]/15 hover:text-[#f5efe2]"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Results Area */}
+      <div className="atlas-scroll flex-1 overflow-y-auto px-3 py-3">
+        {isSearching && (
+          <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#9c9789]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#d8b56c]" />
+            <span>Searching 164,684 surname records…</span>
+          </div>
+        )}
+
+        {!isSearching && error && (
+          <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3.5 py-3 text-xs text-red-200">
+            {error}
+          </div>
+        )}
+
+        {!isSearching && !error && !hasSearched && (
+          <div className="px-2 py-8 text-center">
+            <Users className="mx-auto h-7 w-7 text-[#d8b56c]/45" />
+            <p className="mt-2.5 text-xs leading-relaxed text-[#9c9789]">
+              Search across 75 national surname registries and 162,253 US
+              Census surnames—or analyze rare surnames with AI onomastics.
+            </p>
+          </div>
+        )}
+
+        {!isSearching && !error && hasSearched && results.length === 0 && (
+          <div className="space-y-3 px-1 py-4">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-4 text-center">
+              <p className="text-xs leading-relaxed text-[#9c9789]">
+                No indexed census or national registry records found for{" "}
+                <span className="font-medium text-[#f5efe2]">
+                  &ldquo;{query.trim()}&rdquo;
+                </span>
+                .
+              </p>
+
+              <div className="mt-3 flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isAnalyzingAi}
+                  onClick={handleAnalyzeWithAi}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#d8b56c]/55 bg-[#d8b56c]/20 px-4 py-2 text-xs font-medium text-[#f7e6bf] transition hover:bg-[#d8b56c]/30 disabled:opacity-50"
+                >
+                  {isAnalyzingAi ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d8b56c]" />
+                      <span>Analyzing surname roots…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-[#d8b56c]" />
+                      <span>Analyze with AI</span>
+                    </>
+                  )}
+                </button>
+                <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-amber-200">
+                  AI-Inferred
+                </span>
+              </div>
+            </div>
+
+            {aiError && (
+              <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                {aiError}
+              </div>
+            )}
+
+            {aiResult && (
+              <div className="rounded-2xl border border-[#d8b56c]/40 bg-[#d8b56c]/[0.08] p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-serif text-lg font-semibold text-[#f7f2e7]">
+                    {aiResult.surname}
+                  </span>
+                  <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-amber-200">
+                    AI-Inferred
+                  </span>
+                </div>
+
+                <div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+                    Likely Origins
+                  </div>
+                  <p className="mt-0.5 leading-relaxed text-[#e6e2d8]">
+                    {aiResult.likely_origins}
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+                    Linguistic Roots
+                  </div>
+                  <p className="mt-0.5 leading-relaxed text-[#d4cfc4]">
+                    {aiResult.linguistic_roots}
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+                    Historical Context
+                  </div>
+                  <p className="mt-0.5 leading-relaxed text-[#c5c0b4]">
+                    {aiResult.historical_context}
+                  </p>
+                </div>
+
+                {aiResult.primary_regions.length > 0 && (
+                  <div className="pt-1">
+                    <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#9c9789]">
+                      Primary Regions (Click to Fly)
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {aiResult.primary_regions.map((reg, idx) => {
+                        const isRegionSelected =
+                          selectedSurname?.is_ai_inferred &&
+                          selectedSurname.country_name === reg.name;
+                        return (
+                          <button
+                            key={`${reg.name}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              handleSelectAiRegion(aiResult.surname, reg, idx)
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                              isRegionSelected
+                                ? "border-[#d8b56c] bg-[#d8b56c]/25 text-[#fff4d6]"
+                                : "border-white/15 bg-black/30 text-[#d4cfc4] hover:border-[#d8b56c]/50 hover:text-white"
+                            }`}
+                          >
+                            <MapPin className="h-3 w-3 text-[#d8b56c]" />
+                            <span>{reg.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isSearching && !error && results.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-mono uppercase tracking-[0.16em] text-[#8e8a7e]">
+              <span>{results.length} matching records</span>
+              <span>Click to locate</span>
+            </div>
+
+            {results.map((item) => {
+              const isSelected = selectedSurname?.id === item.id;
+              const demoSummary =
+                item.country_code === "US"
+                  ? formatCensusDemographics(item)
+                  : null;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectSurname(item)}
+                  className={`group w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
+                    isSelected
+                      ? "border-[#d8b56c]/60 bg-[#d8b56c]/15"
+                      : "border-white/[0.06] bg-white/[0.025] hover:border-[#d8b56c]/35 hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="truncate font-serif text-lg font-semibold leading-tight text-[#f5efe2]">
+                          {item.surname}
+                        </span>
+                        {item.localized_name &&
+                          item.localized_name !== item.surname && (
+                            <span className="truncate text-xs text-[#a5a093]">
+                              {item.localized_name}
+                            </span>
+                          )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-[#c5c0b4]">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#d8b56c]" />
+                        <span className="truncate">{item.country_name}</span>
+                        <span className="rounded bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-[#a5a093]">
+                          {item.country_code}
+                        </span>
+                      </div>
+                      {demoSummary && (
+                        <div className="mt-1 truncate font-mono text-[10px] text-[#9c9789]">
+                          {demoSummary}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      {item.rank !== null && (
+                        <div className="font-mono text-xs font-medium text-[#e6c57a]">
+                          #{item.rank.toLocaleString()}
+                        </div>
+                      )}
+                      {item.count !== null ? (
+                        <div className="mt-0.5 font-mono text-[11px] text-[#b8b3a6]">
+                          {item.count.toLocaleString()}
+                        </div>
+                      ) : item.percent !== null ? (
+                        <div className="mt-0.5 font-mono text-[11px] text-[#b8b3a6]">
+                          {item.percent.toFixed(2)}%
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 font-mono text-[10px] text-[#78746a]">
+                          Ranked
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface SurnameSidebarProps {
+  selectedSurname: SurnameResult | null;
+  onSelectSurname: (result: SurnameResult) => void;
+}
+
+export default function SurnameSidebar({
+  selectedSurname,
+  onSelectSurname,
+}: SurnameSidebarProps) {
+  const [isOpen, setIsOpen] = useState(true);
+
   return (
     <aside className="pointer-events-none fixed left-4 top-4 bottom-24 z-20 flex items-start">
-      {/* Main Collapsible Glassmorphic Panel */}
       <div
         className={`pointer-events-auto flex max-h-full flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0b0e15]/84 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-300 ${
           isOpen
@@ -74,7 +428,6 @@ export default function SurnameSidebar({
             : "w-0 border-transparent opacity-0 pointer-events-none"
         }`}
       >
-        {/* Brand / Title */}
         <div className="border-b border-white/10 px-5 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -96,158 +449,17 @@ export default function SurnameSidebar({
             Surname Intelligence
           </h1>
           <p className="mt-0.5 text-xs text-[#9c9789]">
-            Query global national surname registries across 75 countries.
+            Query 164,684 global &amp; US Census surname records or analyze with
+            AI.
           </p>
         </div>
 
-        {/* Search Box */}
-        <div className="border-b border-white/10 px-4 py-3.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c9789]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search surname (e.g. Smith, Ali, Khan)…"
-              aria-label="Search global surnames"
-              className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2.5 pl-9 pr-9 text-sm text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#d8b56c]/60 focus:bg-white/[0.08]"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#9c9789] hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Quick-search pills */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7f7b70]">
-              Try:
-            </span>
-            {QUICK_QUERIES.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                onClick={() => setQuery(sample)}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-[#c5c0b4] transition hover:border-[#d8b56c]/50 hover:bg-[#d8b56c]/15 hover:text-[#f5efe2]"
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Results Area */}
-        <div className="atlas-scroll flex-1 overflow-y-auto px-3 py-3">
-          {isSearching && (
-            <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#9c9789]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#d8b56c]" />
-              <span>Searching registry…</span>
-            </div>
-          )}
-
-          {!isSearching && error && (
-            <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3.5 py-3 text-xs text-red-200">
-              {error}
-            </div>
-          )}
-
-          {!isSearching && !error && !hasSearched && (
-            <div className="px-2 py-8 text-center">
-              <Users className="mx-auto h-7 w-7 text-[#d8b56c]/45" />
-              <p className="mt-2.5 text-xs leading-relaxed text-[#9c9789]">
-                Enter any surname to inspect its national rankings, bearer
-                counts, and geographic distribution. Click any match to fly the
-                atlas to that region.
-              </p>
-            </div>
-          )}
-
-          {!isSearching && !error && hasSearched && results.length === 0 && (
-            <div className="px-2 py-8 text-center text-xs text-[#9c9789]">
-              No matching records found for{" "}
-              <span className="text-[#f5efe2]">&ldquo;{query}&rdquo;</span> in
-              the indexed national registries.
-            </div>
-          )}
-
-          {!isSearching && !error && results.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-mono uppercase tracking-[0.16em] text-[#8e8a7e]">
-                <span>{results.length} matching records</span>
-                <span>Click to locate</span>
-              </div>
-
-              {results.map((item) => {
-                const isSelected = selectedSurname?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectSurname(item)}
-                    className={`group w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
-                      isSelected
-                        ? "border-[#d8b56c]/60 bg-[#d8b56c]/15"
-                        : "border-white/[0.06] bg-white/[0.025] hover:border-[#d8b56c]/35 hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-2">
-                          <span className="truncate font-serif text-lg font-semibold leading-tight text-[#f5efe2]">
-                            {item.surname}
-                          </span>
-                          {item.localized_name &&
-                            item.localized_name !== item.surname && (
-                              <span className="truncate text-xs text-[#a5a093]">
-                                {item.localized_name}
-                              </span>
-                            )}
-                        </div>
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-[#c5c0b4]">
-                          <MapPin className="h-3 w-3 shrink-0 text-[#d8b56c]" />
-                          <span className="truncate">{item.country_name}</span>
-                          <span className="rounded bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-[#a5a093]">
-                            {item.country_code}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 text-right">
-                        {item.rank !== null && (
-                          <div className="font-mono text-xs font-medium text-[#e6c57a]">
-                            #{item.rank}
-                          </div>
-                        )}
-                        {item.count !== null ? (
-                          <div className="mt-0.5 font-mono text-[11px] text-[#b8b3a6]">
-                            {item.count.toLocaleString()}
-                          </div>
-                        ) : item.percent !== null ? (
-                          <div className="mt-0.5 font-mono text-[11px] text-[#b8b3a6]">
-                            {item.percent.toFixed(2)}%
-                          </div>
-                        ) : (
-                          <div className="mt-0.5 font-mono text-[10px] text-[#78746a]">
-                            Ranked
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <SurnameSearchPanel
+          selectedSurname={selectedSurname}
+          onSelectSurname={onSelectSurname}
+        />
       </div>
 
-      {/* Collapsed Re-open Button */}
       {!isOpen && (
         <button
           type="button"

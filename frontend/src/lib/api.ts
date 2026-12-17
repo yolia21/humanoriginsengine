@@ -11,7 +11,31 @@ export interface SurnameResult {
   rank: number | null;
   count: number | null;
   percent: number | null;
+  prop100k?: number | null;
+  pct_white?: number | null;
+  pct_black?: number | null;
+  pct_api?: number | null;
+  pct_aian?: number | null;
+  pct_2prace?: number | null;
+  pct_hispanic?: number | null;
   name_group: string | null;
+  custom_lng?: number | null;
+  custom_lat?: number | null;
+  is_ai_inferred?: boolean;
+}
+
+export interface SurnameAiRegion {
+  name: string;
+  lng: number;
+  lat: number;
+}
+
+export interface SurnameAiLookupResponse {
+  surname: string;
+  likely_origins: string;
+  linguistic_roots: string;
+  historical_context: string;
+  primary_regions: SurnameAiRegion[];
 }
 
 export interface SurnameSearchResponse {
@@ -134,6 +158,9 @@ export interface HaplogroupsResponse {
   haplogroups: HaplogroupRecord[];
 }
 
+export type G25EraFilter = "all" | "modern" | "ancient";
+export type BiologicalSex = "male" | "female";
+
 export interface G25Preset {
   id: string;
   label: string;
@@ -144,33 +171,85 @@ export interface G25Preset {
 export interface G25PresetsResponse {
   presets: G25Preset[];
   reference_count: number;
+  total_modern?: number;
+  total_ancient?: number;
 }
 
 export interface G25Match {
   name: string;
-  era: string;
+  era: "modern" | "ancient" | string;
   region: string;
+  coords?: [number, number];
   latitude: number;
   longitude: number;
   distance: number;
 }
 
 export interface G25DistanceResponse {
+  filter: G25EraFilter;
   total_references: number;
+  total_modern: number;
+  total_ancient: number;
   matches: G25Match[];
+}
+
+export interface YdnaSnpCall {
+  snp: string;
+  haplogroup: string;
+  position: number;
+  ancestral: string;
+  derived: string;
+  observed: string;
+  rsid?: string;
+}
+
+export interface YdnaCallResult {
+  status: "called" | "no_markers" | "unassigned";
+  y_snps_seen: number;
+  terminal_haplogroup: string | null;
+  hg_snp: string | null;
+  macro_haplogroup: string | null;
+  haplogroup_record: HaplogroupRecord | null;
+  derived_snps: YdnaSnpCall[];
+  ancestral_snps: YdnaSnpCall[];
+  ancestral_snps_total: number;
+  message: string;
+}
+
+export interface MtdnaSnpCall {
+  snp: string;
+  clade: string;
+  position: number;
+  rcrs_ref: string;
+  observed: string;
+  rsid?: string;
+}
+
+export interface MtdnaCallResult {
+  status: "called" | "no_markers" | "unassigned";
+  mt_snps_seen: number;
+  terminal_haplogroup: string | null;
+  macro_haplogroup: string | null;
+  haplogroup_record: HaplogroupRecord | null;
+  confidence: number | null;
+  derived_snps: MtdnaSnpCall[];
+  derived_snps_total?: number;
+  rcrs_differences: string[];
+  rcrs_differences_total?: number;
+  message: string;
 }
 
 export interface DnaUploadResponse {
   filename: string;
+  resolved_filename: string;
+  detected_format: string;
+  sex: BiologicalSex;
   total_snps_scanned: number;
   y_snps_seen: number;
   mt_snps_seen: number;
+  ydna: YdnaCallResult | null;
+  mtdna: MtdnaCallResult;
   predicted_haplogroup: HaplogroupRecord | null;
-  matched_snps: { snp: string; rsid: string; observed_genotype: string }[];
-  secondary_mtdna: {
-    haplogroup: HaplogroupRecord;
-    matched_snps: { snp: string; rsid: string; observed_genotype: string }[];
-  } | null;
   disclaimer: string;
 }
 
@@ -228,6 +307,20 @@ export async function searchSurnames(
   return res.json();
 }
 
+export async function aiLookupSurname(
+  query: string
+): Promise<SurnameAiLookupResponse> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/surnames/ai-lookup?q=${encodeURIComponent(query)}`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `AI surname analysis failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function searchLanguages(
   query: string,
   signal?: AbortSignal
@@ -279,12 +372,13 @@ export async function fetchG25Presets(): Promise<G25PresetsResponse> {
 }
 
 export async function computeG25Distance(
-  coordinates: string | number[]
+  coordinates: string | number[],
+  filter: G25EraFilter = "all"
 ): Promise<G25DistanceResponse> {
   const res = await fetch(`${API_BASE_URL}/api/dna/g25`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ coordinates }),
+    body: JSON.stringify({ coordinates, filter }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -293,9 +387,13 @@ export async function computeG25Distance(
   return res.json();
 }
 
-export async function uploadRawDna(file: File): Promise<DnaUploadResponse> {
+export async function uploadRawDna(
+  file: File,
+  sex: BiologicalSex
+): Promise<DnaUploadResponse> {
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("sex", sex);
   const res = await fetch(`${API_BASE_URL}/api/dna/upload`, {
     method: "POST",
     body: formData,

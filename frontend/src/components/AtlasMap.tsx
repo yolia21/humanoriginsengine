@@ -1030,7 +1030,10 @@ export default function AtlasMap({
     }
     if (!selectedSurname) return;
 
-    const [lng, lat, zoom] = getCountryCoords(selectedSurname.country_code);
+    const [lng, lat, zoom] =
+      selectedSurname.custom_lng != null && selectedSurname.custom_lat != null
+        ? [selectedSurname.custom_lng, selectedSurname.custom_lat, 5.0]
+        : getCountryCoords(selectedSurname.country_code);
     map.flyTo({ center: [lng, lat], zoom, duration: 1400, essential: true });
 
     const el = document.createElement("div");
@@ -1075,9 +1078,9 @@ export default function AtlasMap({
       )}
 
       {/* Top-Center Active Focus Badges */}
-      <div className="pointer-events-none fixed left-1/2 top-5 z-20 flex -translate-x-1/2 flex-wrap justify-center gap-2 max-w-2xl">
+      <div className="pointer-events-none fixed left-1/2 top-14 z-20 flex max-w-[92vw] -translate-x-1/2 flex-wrap justify-center gap-1.5 md:top-5 md:max-w-2xl md:gap-2">
         {selectedSurname && (
-          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-[#d8b56c]/40 bg-[#0b0e15]/88 px-3.5 py-1.5 shadow-2xl backdrop-blur-xl">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#d8b56c]/40 bg-[#0b0e15]/88 px-3 py-1 shadow-2xl backdrop-blur-xl md:gap-2.5 md:px-3.5 md:py-1.5">
             <span className="h-2 w-2 rounded-full bg-[#d8b56c]" />
             <span className="font-serif text-sm font-semibold text-[#f5efe2]">
               {selectedSurname.surname}
@@ -1085,6 +1088,11 @@ export default function AtlasMap({
             <span className="text-xs text-[#d8b56c]">
               {selectedSurname.country_name}
             </span>
+            {selectedSurname.is_ai_inferred && (
+              <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] uppercase text-amber-200">
+                AI-Inferred
+              </span>
+            )}
             <button
               type="button"
               onClick={onClearSurname}

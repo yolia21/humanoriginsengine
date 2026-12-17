@@ -91,16 +91,19 @@ def gather_context(
     # 2. Surname Registry
     if surname and surname.strip():
         q = surname.strip()
-        pattern = f"%{q.lower()}%"
+        q_low = q.lower()
+        upper_bound = q_low + "\uffff"
         rows = (
             db.query(SurnameRecord)
             .filter(
                 or_(
-                    SurnameRecord.search_key.like(pattern),
-                    SurnameRecord.romanized_name.ilike(f"%{q}%"),
+                    (SurnameRecord.search_key >= q_low)
+                    & (SurnameRecord.search_key < upper_bound),
+                    SurnameRecord.localized_name == q,
                 )
             )
             .order_by(
+                desc(SurnameRecord.search_key == q_low),
                 desc(SurnameRecord.count.isnot(None)),
                 desc(SurnameRecord.count),
                 asc(SurnameRecord.rank),
@@ -315,4 +318,106 @@ def synthesize_origins_brief(
         "sources": sources,
         "mode": "local_synthesis",
         "model": None,
+    }
+
+
+SURNAME_AI_SYSTEM_INSTRUCTION = (
+    "You are a historical onomastics and linguistic scholar for The Human Origins Engine. "
+    "Analyze the requested surname carefully using established philological, regional, and historical knowledge. "
+    "Clearly distinguish well-attested etymological and regional origins from plausible hypotheses when a name is rare or polygenetic. "
+    "Return STRICT JSON matching the requested schema with keys: "
+    "surname (string), likely_origins (string, 1-2 sentences), linguistic_roots (string, 1-2 sentences), "
+    "historical_context (string, 2-3 sentences), and primary_regions (array of 1 to 4 objects with "
+    "name (string), lng (number, longitude -180..180), and lat (number, latitude -90..90))."
+)
+
+
+def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
+    """Infer surname origins, linguistic roots, historical context, and primary geographic coordinates via Gemini."""
+    clean_name = raw_surname.strip()
+    display_name = clean_name.title() if clean_name.isupper() or clean_name.islower() else clean_name
+
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    primary_model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+
+    if api_key:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        prompt = (
+            f"Analyze the surname '{display_name}' and return JSON with fields: "
+            "surname, likely_origins, linguistic_roots, historical_context, "
+            "and primary_regions ([{name, lng, lat}])."
+        )
+        candidate_models = list(dict.fromkeys([primary_model, "gemini-2.5-flash"]))
+        for model_name in candidate_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SURNAME_AI_SYSTEM_INSTRUCTION,
+                        response_mime_type="application/json",
+                        temperature=0.25,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                if not raw_text:
+                    continue
+                parsed = json.loads(raw_text)
+                regions_out: list[dict[str, Any]] = []
+                for reg in parsed.get("primary_regions") or []:
+                    if not isinstance(reg, dict):
+                        continue
+                    try:
+                        r_name = str(reg.get("name") or "").strip()
+                        r_lng = float(reg.get("lng"))
+                        r_lat = float(reg.get("lat"))
+                        if r_name and -180.0 <= r_lng <= 180.0 and -90.0 <= r_lat <= 90.0:
+                            regions_out.append(
+                                {"name": r_name, "lng": round(r_lng, 4), "lat": round(r_lat, 4)}
+                            )
+                    except (TypeError, ValueError):
+                        continue
+
+                if not regions_out:
+                    regions_out = [{"name": "Mediterranean & Eurasia", "lng": 28.9, "lat": 41.0}]
+
+                return {
+                    "surname": str(parsed.get("surname") or display_name),
+                    "likely_origins": str(
+                        parsed.get("likely_origins")
+                        or f"Regional family name associated with {', '.join(r['name'] for r in regions_out)}."
+                    ),
+                    "linguistic_roots": str(
+                        parsed.get("linguistic_roots")
+                        or "Morphological structure points to regional patronymic, toponymic, or occupational naming traditions."
+                    ),
+                    "historical_context": str(
+                        parsed.get("historical_context")
+                        or f"'{display_name}' does not appear above the reporting threshold in the indexed 75-country or 2010 US Census tables, indicating a localized, diasporic, or orthographically variant lineage."
+                    ),
+                    "primary_regions": regions_out[:4],
+                }
+            except Exception as exc:
+                print(f"[historian] Surname AI lookup failed on '{model_name}': {exc}")
+
+    # Deterministic fallback when GEMINI_API_KEY is not set
+    return {
+        "surname": display_name,
+        "likely_origins": (
+            f"'{display_name}' is an uncommon or localized surname absent from the top national registry "
+            "and 2010 US Census thresholds (≥100 bearers)."
+        ),
+        "linguistic_roots": (
+            "Configure GEMINI_API_KEY in backend/.env to enable live philological and morphological root inference."
+        ),
+        "historical_context": (
+            "Surnames below national census frequency cutoffs typically reflect micro-regional toponyms, "
+            "recent transliteration variants, or small historical clan lineages."
+        ),
+        "primary_regions": [
+            {"name": "Western & Central Eurasia", "lng": 29.0, "lat": 41.0}
+        ],
     }

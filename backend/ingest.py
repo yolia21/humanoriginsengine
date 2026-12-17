@@ -1,36 +1,52 @@
-"""Ingest real empire GeoJSON index, surname CSV, and Glottolog CLDF into SQLite (origins.db)."""
+"""Ingest real empire GeoJSON index, global surname CSV + US 2010 Census 162k surnames,
+and Glottolog CLDF into SQLite (origins.db).
+"""
 import csv
 import json
 import re
+import time
 import unicodedata
 from pathlib import Path
+from typing import Any
 
+from sqlalchemy import text
+
+from country_names import get_country_name
 from database import Base, SessionLocal, engine
 from models import HistoricalYear, LanguageRecord, SurnameRecord
-from country_names import get_country_name
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
 EMPIRES_DIR = DATA_DIR / "empires"
 SURNAMES_CSV = DATA_DIR / "surnames" / "common-surnames-by-country.csv"
+US_CENSUS_SURNAMES_CSV = DATA_DIR / "surnames" / "Names_2010Census.csv"
 LANGUAGES_CSV = DATA_DIR / "languages" / "languages.csv"
 VALUES_CSV = DATA_DIR / "languages" / "values.csv"
 
 YEAR_PATTERN = re.compile(r"^world_(bc)?(\d+)\.geojson$", re.IGNORECASE)
+BATCH_SIZE = 10_000
 
 
-def normalize_search_text(text: str) -> str:
+def normalize_search_text(text_val: str) -> str:
     """Fold diacritics and lowercase for accent-insensitive search."""
-    decomposed = unicodedata.normalize("NFKD", text)
+    decomposed = unicodedata.normalize("NFKD", text_val)
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     return stripped.strip().lower()
+
+
+def format_census_surname(raw_name: str) -> str:
+    """Format uppercase US Census surname (e.g. 'SMITH' -> 'Smith')."""
+    cleaned = raw_name.strip()
+    if not cleaned:
+        return cleaned
+    return cleaned.title()
 
 
 def parse_int(val: str | None) -> int | None:
     if val is None:
         return None
     cleaned = val.strip().replace(",", "")
-    if not cleaned:
+    if not cleaned or cleaned.startswith("("):
         return None
     try:
         return int(float(cleaned))
@@ -42,7 +58,7 @@ def parse_float(val: str | None) -> float | None:
     if val is None:
         return None
     cleaned = val.strip().replace("%", "").replace(",", "")
-    if not cleaned:
+    if not cleaned or cleaned.startswith("("):
         return None
     try:
         return float(cleaned)
@@ -75,7 +91,130 @@ def load_classifications() -> dict[str, str]:
     return classifications
 
 
+def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int]:
+    """Load and deduplicate `common-surnames-by-country.csv` + `Names_2010Census.csv`."""
+    dedup_map: dict[tuple[str, str], dict[str, Any]] = {}
+    global_rows_loaded = 0
+    census_rows_loaded = 0
+
+    # 1. Global national surname registries (75 countries)
+    with SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            country_code = (row.get("Country") or "").strip().upper()
+            localized = (row.get("Localized Name") or "").strip() or None
+            romanized = (row.get("Romanized Name") or "").strip() or None
+            if not country_code or (not localized and not romanized):
+                continue
+
+            primary_norm = normalize_search_text(romanized or localized or "")
+            if not primary_norm:
+                continue
+
+            search_parts = []
+            if romanized:
+                search_parts.append(normalize_search_text(romanized))
+            if localized:
+                search_parts.append(normalize_search_text(localized))
+            search_key = " ".join(dict.fromkeys(p for p in search_parts if p))
+
+            key = (country_code, primary_norm)
+            if key in dedup_map:
+                continue
+
+            dedup_map[key] = {
+                "country_code": country_code,
+                "country_name": get_country_name(country_code),
+                "rank": parse_int(row.get("Rank")),
+                "row_index": parse_int(row.get("Index")),
+                "name_group": (row.get("Name Group") or "").strip() or None,
+                "localized_name": localized,
+                "romanized_name": romanized,
+                "search_key": search_key,
+                "count": parse_int(row.get("Count")),
+                "percent": parse_float(row.get("Percent")),
+                "prop100k": None,
+                "pct_white": None,
+                "pct_black": None,
+                "pct_api": None,
+                "pct_aian": None,
+                "pct_2prace": None,
+                "pct_hispanic": None,
+            }
+            global_rows_loaded += 1
+
+    # 2. US 2010 Census surnames (~162,253 surnames)
+    if US_CENSUS_SURNAMES_CSV.exists():
+        us_country_name = get_country_name("US")
+        with US_CENSUS_SURNAMES_CSV.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                raw_name = (row.get("name") or "").strip()
+                if not raw_name or raw_name.upper() == "ALL OTHER NAMES":
+                    continue
+
+                norm_key = normalize_search_text(raw_name)
+                if not norm_key:
+                    continue
+
+                rank_val = parse_int(row.get("rank"))
+                count_val = parse_int(row.get("count"))
+                prop100k_val = parse_float(row.get("prop100k"))
+                percent_val = (
+                    round(prop100k_val / 1000.0, 4)
+                    if prop100k_val is not None
+                    else None
+                )
+
+                pct_white = parse_float(row.get("pctwhite"))
+                pct_black = parse_float(row.get("pctblack"))
+                pct_api = parse_float(row.get("pctapi"))
+                pct_aian = parse_float(row.get("pctaian"))
+                pct_2prace = parse_float(row.get("pct2prace"))
+                pct_hispanic = parse_float(row.get("pcthispanic"))
+
+                dedup_key = ("US", norm_key)
+                if dedup_key in dedup_map:
+                    # Enrich existing US row with authoritative 2010 Census counts & demographics
+                    existing = dedup_map[dedup_key]
+                    existing["rank"] = rank_val if rank_val is not None else existing["rank"]
+                    existing["count"] = count_val if count_val is not None else existing["count"]
+                    existing["percent"] = percent_val if percent_val is not None else existing["percent"]
+                    existing["prop100k"] = prop100k_val
+                    existing["pct_white"] = pct_white
+                    existing["pct_black"] = pct_black
+                    existing["pct_api"] = pct_api
+                    existing["pct_aian"] = pct_aian
+                    existing["pct_2prace"] = pct_2prace
+                    existing["pct_hispanic"] = pct_hispanic
+                else:
+                    display_name = format_census_surname(raw_name)
+                    dedup_map[dedup_key] = {
+                        "country_code": "US",
+                        "country_name": us_country_name,
+                        "rank": rank_val,
+                        "row_index": rank_val,
+                        "name_group": "US 2010 Census",
+                        "localized_name": None,
+                        "romanized_name": display_name,
+                        "search_key": norm_key,
+                        "count": count_val,
+                        "percent": percent_val,
+                        "prop100k": prop100k_val,
+                        "pct_white": pct_white,
+                        "pct_black": pct_black,
+                        "pct_api": pct_api,
+                        "pct_aian": pct_aian,
+                        "pct_2prace": pct_2prace,
+                        "pct_hispanic": pct_hispanic,
+                    }
+                census_rows_loaded += 1
+
+    return list(dedup_map.values()), global_rows_loaded, census_rows_loaded
+
+
 def ingest() -> None:
+    t0 = time.perf_counter()
     if not SURNAMES_CSV.exists():
         raise FileNotFoundError(f"Missing surnames dataset: {SURNAMES_CSV}")
     if not EMPIRES_DIR.exists():
@@ -88,6 +227,9 @@ def ingest() -> None:
 
     db = SessionLocal()
     try:
+        db.execute(text("PRAGMA synchronous = OFF"))
+        db.execute(text("PRAGMA journal_mode = MEMORY"))
+
         # 1. Index historical empire GeoJSON files
         year_records: list[HistoricalYear] = []
         for geojson_file in sorted(EMPIRES_DIR.glob("*.geojson")):
@@ -112,45 +254,17 @@ def ingest() -> None:
 
         year_records.sort(key=lambda r: r.year)
         db.add_all(year_records)
+        db.flush()
 
-        # 2. Load real surname CSV (UTF-8 with BOM)
-        surname_records: list[SurnameRecord] = []
-        with SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                country_code = (row.get("Country") or "").strip().upper()
-                localized = (row.get("Localized Name") or "").strip() or None
-                romanized = (row.get("Romanized Name") or "").strip() or None
-                if not country_code or (not localized and not romanized):
-                    continue
-
-                search_parts = []
-                if romanized:
-                    search_parts.append(normalize_search_text(romanized))
-                if localized:
-                    search_parts.append(normalize_search_text(localized))
-                search_key = " ".join(dict.fromkeys(search_parts))
-
-                surname_records.append(
-                    SurnameRecord(
-                        country_code=country_code,
-                        country_name=get_country_name(country_code),
-                        rank=parse_int(row.get("Rank")),
-                        row_index=parse_int(row.get("Index")),
-                        name_group=(row.get("Name Group") or "").strip() or None,
-                        localized_name=localized,
-                        romanized_name=romanized,
-                        search_key=search_key,
-                        count=parse_int(row.get("Count")),
-                        percent=parse_float(row.get("Percent")),
-                    )
-                )
-
-        db.bulk_save_objects(surname_records)
+        # 2. Load & deduplicate global surnames + US 2010 Census surnames
+        surname_rows, global_cnt, census_cnt = load_deduplicated_surnames()
+        surname_insert = SurnameRecord.__table__.insert()
+        for start in range(0, len(surname_rows), BATCH_SIZE):
+            db.execute(surname_insert, surname_rows[start : start + BATCH_SIZE])
 
         # 3. Load real Glottolog 5.4 CLDF languages + classification paths
         classifications = load_classifications()
-        language_records: list[LanguageRecord] = []
+        language_rows: list[dict[str, Any]] = []
         with LANGUAGES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f)
             for row in reader:
@@ -180,32 +294,39 @@ def ingest() -> None:
                     row.get("ISO639P3code") or row.get("Closest_ISO369P3code") or ""
                 ).strip() or None
 
-                language_records.append(
-                    LanguageRecord(
-                        id=glottocode,
-                        name=name,
-                        search_key=normalize_search_text(name),
-                        level=level,
-                        family_id=family_id,
-                        parent_id=parent_id,
-                        classification=classification,
-                        latitude=parse_float(row.get("Latitude")),
-                        longitude=parse_float(row.get("Longitude")),
-                        macroarea=(row.get("Macroarea") or "").strip() or None,
-                        iso639p3=iso_code,
-                        countries=(row.get("Countries") or "").strip() or None,
-                        is_isolate=(row.get("Is_Isolate") or "").strip().lower() == "true",
-                    )
+                language_rows.append(
+                    {
+                        "id": glottocode,
+                        "name": name,
+                        "search_key": normalize_search_text(name),
+                        "level": level,
+                        "family_id": family_id,
+                        "parent_id": parent_id,
+                        "classification": classification,
+                        "latitude": parse_float(row.get("Latitude")),
+                        "longitude": parse_float(row.get("Longitude")),
+                        "macroarea": (row.get("Macroarea") or "").strip() or None,
+                        "iso639p3": iso_code,
+                        "countries": (row.get("Countries") or "").strip() or None,
+                        "is_isolate": (row.get("Is_Isolate") or "").strip().lower() == "true",
+                    }
                 )
 
-        db.bulk_save_objects(language_records)
+        lang_insert = LanguageRecord.__table__.insert()
+        for start in range(0, len(language_rows), BATCH_SIZE):
+            db.execute(lang_insert, language_rows[start : start + BATCH_SIZE])
+
         db.commit()
+        elapsed = time.perf_counter() - t0
 
         print(f"Indexed {len(year_records)} historical years: {[r.year for r in year_records]}")
-        print(f"Ingested {len(surname_records)} surname records into origins.db")
         print(
-            f"Ingested {len(language_records)} Glottolog languages/families "
-            f"({len(classifications)} classification paths) into origins.db"
+            f"Ingested {len(surname_rows):,} deduplicated surname records "
+            f"(global={global_cnt:,}, us_2010_census={census_cnt:,}) into origins.db"
+        )
+        print(
+            f"Ingested {len(language_rows):,} Glottolog languages/families "
+            f"({len(classifications):,} classification paths) into origins.db in {elapsed:.2f}s"
         )
     finally:
         db.close()

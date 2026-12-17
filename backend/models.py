@@ -26,6 +26,13 @@ class SurnameRecord(Base):
     search_key = Column(String(256), nullable=False, index=True)
     count = Column(Integer, nullable=True)
     percent = Column(Float, nullable=True)
+    prop100k = Column(Float, nullable=True)
+    pct_white = Column(Float, nullable=True)
+    pct_black = Column(Float, nullable=True)
+    pct_api = Column(Float, nullable=True)
+    pct_aian = Column(Float, nullable=True)
+    pct_2prace = Column(Float, nullable=True)
+    pct_hispanic = Column(Float, nullable=True)
 
     __table_args__ = (
         Index("ix_surnames_search_country", "search_key", "country_code"),

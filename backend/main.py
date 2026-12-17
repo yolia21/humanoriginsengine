@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -21,7 +21,7 @@ from dna_engine import (
     load_haplogroups,
     parse_raw_dna_stream,
 )
-from historian import synthesize_origins_brief
+from historian import lookup_surname_with_ai, synthesize_origins_brief
 from models import HistoricalYear, LanguageRecord, SurnameRecord
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -59,6 +59,8 @@ app.add_middleware(
 
 class G25Request(BaseModel):
     coordinates: str | list[float]
+    filter: str = "all"
+    top_n: int = 10
 
 
 class AnalyzeRequest(BaseModel):
@@ -127,6 +129,28 @@ def get_empires(
     return JSONResponse(content=data)
 
 
+def _serialize_surname(r: SurnameRecord) -> dict[str, Any]:
+    return {
+        "id": r.id,
+        "surname": r.romanized_name or r.localized_name,
+        "romanized_name": r.romanized_name,
+        "localized_name": r.localized_name,
+        "country_code": r.country_code,
+        "country_name": r.country_name,
+        "rank": r.rank,
+        "count": r.count,
+        "percent": r.percent,
+        "prop100k": r.prop100k,
+        "pct_white": r.pct_white,
+        "pct_black": r.pct_black,
+        "pct_api": r.pct_api,
+        "pct_aian": r.pct_aian,
+        "pct_2prace": r.pct_2prace,
+        "pct_hispanic": r.pct_hispanic,
+        "name_group": r.name_group,
+    }
+
+
 @app.get("/api/surnames/search")
 def search_surnames(
     q: str = Query(..., min_length=1, description="Surname search query"),
@@ -134,23 +158,27 @@ def search_surnames(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     norm = normalize_query(q)
-    if not norm:
+    raw_q = q.strip()
+    if not norm and not raw_q:
         return {"query": q, "total": 0, "results": []}
 
-    like_pattern = f"%{norm}%"
-    raw_pattern = f"%{q.strip()}%"
-
-    matches = (
-        db.query(SurnameRecord)
-        .filter(
-            or_(
-                SurnameRecord.search_key.like(like_pattern),
-                SurnameRecord.romanized_name.ilike(raw_pattern),
-                SurnameRecord.localized_name.ilike(raw_pattern),
-            )
+    # Fast B-tree index range scan for exact + prefix matches on `search_key`
+    upper_bound = f"{norm}\uffff"
+    prefix_filters = []
+    if norm:
+        prefix_filters.append(
+            (SurnameRecord.search_key >= norm)
+            & (SurnameRecord.search_key < upper_bound)
         )
+    if raw_q:
+        prefix_filters.append(SurnameRecord.localized_name == raw_q)
+
+    matches: list[SurnameRecord] = (
+        db.query(SurnameRecord)
+        .filter(or_(*prefix_filters))
         .order_by(
             desc(SurnameRecord.search_key == norm),
+            desc(SurnameRecord.localized_name == raw_q),
             desc(SurnameRecord.count.isnot(None)),
             desc(SurnameRecord.count),
             asc(SurnameRecord.rank),
@@ -159,27 +187,51 @@ def search_surnames(
         .all()
     )
 
-    results = [
-        {
-            "id": r.id,
-            "surname": r.romanized_name or r.localized_name,
-            "romanized_name": r.romanized_name,
-            "localized_name": r.localized_name,
-            "country_code": r.country_code,
-            "country_name": r.country_name,
-            "rank": r.rank,
-            "count": r.count,
-            "percent": r.percent,
-            "name_group": r.name_group,
-        }
-        for r in matches
-    ]
+    # Supplement with substring matches if fewer than `limit` prefix matches exist
+    if len(matches) < limit and len(norm) >= 3:
+        seen_ids = {m.id for m in matches}
+        remaining = limit - len(matches)
+        like_pattern = f"%{norm}%"
+        sub_matches = (
+            db.query(SurnameRecord)
+            .filter(
+                or_(
+                    SurnameRecord.search_key.like(like_pattern),
+                    SurnameRecord.localized_name.ilike(f"%{raw_q}%"),
+                )
+            )
+            .order_by(
+                desc(SurnameRecord.count.isnot(None)),
+                desc(SurnameRecord.count),
+                asc(SurnameRecord.rank),
+            )
+            .limit(limit)
+            .all()
+        )
+        for sm in sub_matches:
+            if sm.id not in seen_ids:
+                matches.append(sm)
+                seen_ids.add(sm.id)
+                if len(matches) >= limit:
+                    break
+
+    results = [_serialize_surname(r) for r in matches]
 
     return {
-        "query": q.strip(),
+        "query": raw_q,
         "total": len(results),
         "results": results,
     }
+
+
+@app.get("/api/surnames/ai-lookup")
+def ai_lookup_surname(
+    q: str = Query(..., min_length=1, max_length=120, description="Surname to analyze with Gemini AI"),
+) -> dict[str, Any]:
+    cleaned = q.strip()
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Surname query cannot be empty.")
+    return lookup_surname_with_ai(cleaned)
 
 
 # --- Phase 2 Endpoints ---
@@ -438,25 +490,37 @@ def get_g25_presets() -> dict[str, Any]:
     return {
         "presets": ref.get("presets", []),
         "reference_count": len(ref.get("populations", [])),
+        "total_modern": ref.get("total_modern", 0),
+        "total_ancient": ref.get("total_ancient", 0),
     }
 
 
 @app.post("/api/dna/g25")
 def run_g25_distance(payload: G25Request) -> dict[str, Any]:
     try:
-        return compute_g25_distances(payload.coordinates, top_n=10)
+        return compute_g25_distances(
+            payload.coordinates,
+            top_n=min(max(payload.top_n, 1), 50),
+            era_filter=payload.filter,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/dna/upload")
-async def upload_raw_dna(file: UploadFile = File(...)) -> dict[str, Any]:
+async def upload_raw_dna(
+    file: UploadFile = File(...),
+    sex: str = Form(...),
+) -> dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing uploaded filename.")
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    return parse_raw_dna_stream(content, file.filename)
+    try:
+        return parse_raw_dna_stream(content, file.filename, sex=sex)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/analyze")

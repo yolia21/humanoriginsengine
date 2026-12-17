@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  AlertCircle,
   Dna,
   Loader2,
   MapPin,
@@ -16,7 +17,9 @@ import {
   fetchG25Presets,
   fetchHaplogroups,
   uploadRawDna,
+  type BiologicalSex,
   type DnaUploadResponse,
+  type G25EraFilter,
   type G25Match,
   type G25Preset,
   type HaplogroupRecord,
@@ -44,8 +47,15 @@ export default function DnaPanel({
   const [hapFilter, setHapFilter] = useState<"ALL" | "Y-DNA" | "mtDNA">("ALL");
   const [hapQuery, setHapQuery] = useState("");
 
-  // G25 state
+  // G25 state (1,872 populations: 1,003 Modern + 869 Ancient)
   const [presets, setPresets] = useState<G25Preset[]>([]);
+  const [g25Counts, setG25Counts] = useState<{
+    all: number;
+    modern: number;
+    ancient: number;
+  }>({ all: 1872, modern: 1003, ancient: 869 });
+  const [g25EraFilter, setG25EraFilter] = useState<G25EraFilter>("all");
+  const [g25ActiveRefs, setG25ActiveRefs] = useState<number>(1872);
   const [g25Input, setG25Input] = useState("");
   const [activePresetLabel, setActivePresetLabel] = useState<string | null>(
     null
@@ -55,18 +65,31 @@ export default function DnaPanel({
 
   // Raw DNA upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedSex, setSelectedSex] = useState<BiologicalSex | null>(null);
+  const [lastUploadedFile, setLastUploadedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<DnaUploadResponse | null>(
     null
   );
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [showAncestralSnps, setShowAncestralSnps] = useState(false);
 
   useEffect(() => {
     fetchHaplogroups()
       .then((res) => setHaplogroups(res.haplogroups))
       .catch(() => {});
     fetchG25Presets()
-      .then((res) => setPresets(res.presets))
+      .then((res) => {
+        setPresets(res.presets);
+        if (res.reference_count) {
+          setG25Counts({
+            all: res.reference_count,
+            modern: res.total_modern ?? 1003,
+            ancient: res.total_ancient ?? 869,
+          });
+          setG25ActiveRefs(res.reference_count);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -85,14 +108,19 @@ export default function DnaPanel({
 
   const handleRunG25 = async (
     coords: string | number[],
-    presetLabel?: string
+    presetLabel?: string | null,
+    filterOverride?: G25EraFilter
   ) => {
+    const targetFilter = filterOverride ?? g25EraFilter;
     setIsComputingG25(true);
     setG25Error(null);
-    setActivePresetLabel(presetLabel ?? null);
+    if (presetLabel !== undefined) {
+      setActivePresetLabel(presetLabel);
+    }
     try {
-      const res = await computeG25Distance(coords);
+      const res = await computeG25Distance(coords, targetFilter);
       onSetG25Matches(res.matches);
+      setG25ActiveRefs(res.total_references);
     } catch (err) {
       setG25Error((err as Error).message || "Failed to compute G25 distance.");
     } finally {
@@ -103,19 +131,29 @@ export default function DnaPanel({
   const handleSelectPreset = (preset: G25Preset) => {
     const formatted = `${preset.id},${preset.vector.join(",")}`;
     setG25Input(formatted);
-    handleRunG25(preset.vector, preset.label);
+    handleRunG25(preset.vector, preset.label, g25EraFilter);
   };
 
-  const handleFileSelected = async (file: File | undefined) => {
-    if (!file) return;
+  const handleChangeG25Filter = (nextFilter: G25EraFilter) => {
+    setG25EraFilter(nextFilter);
+    if (g25Input.trim()) {
+      handleRunG25(g25Input, activePresetLabel, nextFilter);
+    }
+  };
+
+  const runDnaUpload = async (file: File, sex: BiologicalSex) => {
     setIsUploading(true);
     setUploadError(null);
     setUploadResult(null);
+    setShowAncestralSnps(false);
     try {
-      const res = await uploadRawDna(file);
+      const res = await uploadRawDna(file, sex);
       setUploadResult(res);
+      // Refresh local haplogroups list if not yet loaded
       if (res.predicted_haplogroup) {
         onSelectHaplogroup(res.predicted_haplogroup);
+      } else if (sex === "female") {
+        onSelectHaplogroup(null);
       }
     } catch (err) {
       setUploadError((err as Error).message || "Failed to parse raw DNA file.");
@@ -124,9 +162,29 @@ export default function DnaPanel({
     }
   };
 
+  const handleFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    if (!selectedSex) {
+      setUploadError(
+        "Please select Biological Sex (Male or Female) above before uploading a raw DNA file."
+      );
+      return;
+    }
+    setLastUploadedFile(file);
+    await runDnaUpload(file, selectedSex);
+  };
+
+  const handleSelectSex = async (sex: BiologicalSex) => {
+    setSelectedSex(sex);
+    setUploadError(null);
+    if (lastUploadedFile) {
+      await runDnaUpload(lastUploadedFile, sex);
+    }
+  };
+
   const maxDist =
     g25Matches.length > 0
-      ? Math.max(...g25Matches.map((m) => m.distance), 0.15)
+      ? Math.max(...g25Matches.map((m) => m.distance), 0.12)
       : 0.25;
 
   return (
@@ -180,7 +238,7 @@ export default function DnaPanel({
                 type="text"
                 value={hapQuery}
                 onChange={(e) => setHapQuery(e.target.value)}
-                placeholder="Filter by haplogroup, SNP (M17, M172)…"
+                placeholder="Filter by haplogroup (C1b, R1b, U5), SNP (F1370, M17)…"
                 aria-label="Filter haplogroups"
                 className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 pl-8 pr-8 text-xs text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#e879f9]/60"
               />
@@ -280,14 +338,54 @@ export default function DnaPanel({
         </div>
       )}
 
-      {/* Sub-Mode 2: G25 Euclidean Distance */}
+      {/* Sub-Mode 2: Full 1,872-Pop G25 Euclidean Distance */}
       {subMode === "g25" && (
         <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          {/* Era Filter Toggle: All | Modern | Ancient */}
           <div>
-            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#e879f9]">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#e879f9]">
+                Reference Era Filter
+              </span>
+              <span className="font-mono text-[10px] text-[#8e8a7e]">
+                {g25Counts.all.toLocaleString()} Scaled Pops
+              </span>
+            </div>
+            <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+              {(
+                [
+                  { id: "all", label: "All", count: g25Counts.all },
+                  { id: "modern", label: "Modern", count: g25Counts.modern },
+                  { id: "ancient", label: "Ancient", count: g25Counts.ancient },
+                ] as const
+              ).map((opt) => {
+                const active = g25EraFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeG25Filter(opt.id)}
+                    className={`rounded-lg px-2 py-1.5 text-center font-mono text-[10px] transition ${
+                      active
+                        ? "bg-[#e879f9]/20 text-[#fae8ff] ring-1 ring-[#e879f9]/50"
+                        : "text-[#9c9789] hover:bg-white/[0.04] hover:text-[#f5efe2]"
+                    }`}
+                  >
+                    <span className="font-semibold">{opt.label}</span>{" "}
+                    <span className="text-[9px] opacity-75">
+                      ({opt.count.toLocaleString()})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#9c9789]">
               One-Click Sample Presets
             </div>
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-1.5 space-y-1.5">
               {presets.map((preset) => (
                 <button
                   key={preset.id}
@@ -329,7 +427,7 @@ export default function DnaPanel({
               <button
                 type="button"
                 disabled={isComputingG25 || !g25Input.trim()}
-                onClick={() => handleRunG25(g25Input)}
+                onClick={() => handleRunG25(g25Input, null, g25EraFilter)}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#e879f9]/50 bg-[#e879f9]/20 py-2 text-xs font-medium text-[#fae8ff] transition hover:bg-[#e879f9]/30 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {isComputingG25 ? (
@@ -363,27 +461,39 @@ export default function DnaPanel({
           {g25Matches.length > 0 && (
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#8e8a7e]">
-                <span>Top 10 Closest Populations</span>
+                <span>
+                  Top {g25Matches.length} of {g25ActiveRefs.toLocaleString()}
+                </span>
                 <span>Euclidean Dist.</span>
               </div>
 
               {g25Matches.map((m, idx) => {
+                const isAncient = m.era.toLowerCase() === "ancient";
                 const closenessPct = Math.max(
                   12,
                   Math.round((1 - m.distance / (maxDist * 1.15)) * 100)
                 );
                 return (
                   <div
-                    key={m.name}
+                    key={`${m.era}-${m.name}`}
                     className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2"
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="mr-1.5 font-mono text-[10px] text-[#e879f9]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="shrink-0 font-mono text-[10px] text-[#e879f9]">
                           #{idx + 1}
                         </span>
                         <span className="truncate text-xs font-medium text-[#f5efe2]">
                           {m.name.replace(/_/g, " ")}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
+                            isAncient
+                              ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                              : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
+                          }`}
+                        >
+                          {isAncient ? "Ancient" : "Modern"}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono text-[11px] font-medium text-[#f5d0fe]">
@@ -391,7 +501,7 @@ export default function DnaPanel({
                       </span>
                     </div>
                     <div className="mt-0.5 text-[10px] text-[#9c9789]">
-                      {m.era} · {m.region}
+                      {m.region}
                     </div>
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                       <div
@@ -407,94 +517,363 @@ export default function DnaPanel({
         </div>
       )}
 
-      {/* Sub-Mode 3: Local Raw DNA Upload */}
+      {/* Sub-Mode 3: Universal Local Raw DNA Upload (yhaplo + PhyloTree 17) */}
       {subMode === "upload" && (
         <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-4 space-y-3">
           <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-[11px] text-emerald-100">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
             <div>
               <span className="font-semibold">100% Local Processing:</span>{" "}
-              Processed locally on your machine—never sent to external servers.
+              Normalized &amp; analyzed locally via 23andMe{" "}
+              <code className="font-mono text-[10px]">yhaplo</code> + PhyloTree
+              17—never sent to external servers.
             </div>
           </div>
 
+          {/* Step 1: Required Biological Sex Selector */}
+          <div className="rounded-xl border border-white/12 bg-white/[0.03] p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#f5d0fe]">
+                1. Biological Sex
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[9px] uppercase ${
+                  selectedSex
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-amber-500/20 text-amber-200"
+                }`}
+              >
+                {selectedSex ? "Selected" : "Required"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleSelectSex("male")}
+                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                  selectedSex === "male"
+                    ? "border-[#e879f9]/70 bg-[#e879f9]/20 text-[#fae8ff]"
+                    : "border-white/10 bg-white/[0.025] text-[#c5c0b4] hover:border-white/25 hover:text-white"
+                }`}
+              >
+                <span className="font-medium">Male — Y-DNA + mtDNA</span>
+                <span className="font-mono text-[10px] text-[#d8b4fe]">
+                  yhaplo + PhyloTree 17
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSex("female")}
+                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                  selectedSex === "female"
+                    ? "border-[#e879f9]/70 bg-[#e879f9]/20 text-[#fae8ff]"
+                    : "border-white/10 bg-white/[0.025] text-[#c5c0b4] hover:border-white/25 hover:text-white"
+                }`}
+              >
+                <span className="font-medium">Female — mtDNA only</span>
+                <span className="font-mono text-[10px] text-[#d8b4fe]">
+                  PhyloTree 17
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Step 2: Universal Raw DNA Dropzone */}
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
               handleFileSelected(e.dataTransfer.files?.[0]);
             }}
-            onClick={() => fileInputRef.current?.click()}
-            className="cursor-pointer rounded-2xl border border-dashed border-[#e879f9]/40 bg-white/[0.025] px-4 py-8 text-center transition hover:border-[#e879f9]/75 hover:bg-[#e879f9]/10"
+            onClick={() => {
+              if (!selectedSex) {
+                setUploadError(
+                  "Please select Biological Sex (Male or Female) above before uploading a raw DNA file."
+                );
+                return;
+              }
+              fileInputRef.current?.click();
+            }}
+            className={`rounded-2xl border border-dashed px-4 py-6 text-center transition ${
+              selectedSex
+                ? "cursor-pointer border-[#e879f9]/45 bg-white/[0.025] hover:border-[#e879f9]/80 hover:bg-[#e879f9]/10"
+                : "cursor-not-allowed border-white/15 bg-white/[0.015] opacity-70"
+            }`}
           >
             <input
               ref={fileInputRef}
               type="file"
-              accept=".txt,.csv,.tsv"
+              accept=".txt,.csv,.tsv,.zip"
               className="hidden"
-              onChange={(e) => handleFileSelected(e.target.files?.[0])}
+              onChange={(e) => {
+                handleFileSelected(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
             {isUploading ? (
               <div className="flex flex-col items-center gap-2 text-xs text-[#f5d0fe]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#e879f9]" />
-                <span>Scanning Y-DNA &amp; mtDNA markers locally…</span>
+                <span>
+                  Normalizing array &amp; calling{" "}
+                  {selectedSex === "male" ? "Y-DNA + mtDNA" : "mtDNA"}…
+                </span>
               </div>
             ) : (
               <>
-                <Upload className="mx-auto h-6 w-6 text-[#e879f9]" />
+                <Upload className="mx-auto h-5 w-5 text-[#e879f9]" />
                 <div className="mt-2 text-xs font-medium text-[#f5efe2]">
-                  Drop 23andMe / AncestryDNA `.txt` or `.csv`
+                  {selectedSex
+                    ? "2. Drop Raw DNA (.txt, .csv, .tsv, or .zip)"
+                    : "Select Biological Sex above to enable upload"}
                 </div>
-                <p className="mt-1 text-[11px] text-[#9c9789]">
-                  Expects standard `rsid, chromosome, position, genotype` rows.
+                <p className="mt-1 text-[10px] leading-relaxed text-[#9c9789]">
+                  Auto-detects 23andMe, AncestryDNA, MyHeritage, FTDNA &amp;
+                  LivingDNA formats.
                 </p>
               </>
             )}
           </div>
 
           {uploadError && (
-            <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-              {uploadError}
+            <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+              <span>{uploadError}</span>
             </div>
           )}
 
           {uploadResult && (
-            <div className="space-y-2 rounded-xl border border-white/12 bg-white/[0.04] p-3.5 text-xs">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-[#e879f9]">
-                Scan Complete · {uploadResult.filename}
-              </div>
-              <div className="text-[11px] text-[#b8b3a6]">
-                Scanned {uploadResult.total_snps_scanned.toLocaleString()} SNPs (
-                {uploadResult.y_snps_seen} Y-chr, {uploadResult.mt_snps_seen}{" "}
-                mtDNA).
+            <div className="space-y-3">
+              {/* File Summary Header */}
+              <div className="rounded-xl border border-white/12 bg-white/[0.04] p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-[10px] uppercase tracking-wider text-[#e879f9]">
+                    {uploadResult.detected_format} ·{" "}
+                    {uploadResult.resolved_filename}
+                  </span>
+                  <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#f5d0fe]">
+                    {uploadResult.sex}
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] text-[#b8b3a6]">
+                  Normalized{" "}
+                  <span className="font-mono text-[#f5efe2]">
+                    {uploadResult.total_snps_scanned.toLocaleString()}
+                  </span>{" "}
+                  valid SNPs (
+                  <span className="font-mono text-[#f5efe2]">
+                    {uploadResult.y_snps_seen.toLocaleString()}
+                  </span>{" "}
+                  Y-chr,{" "}
+                  <span className="font-mono text-[#f5efe2]">
+                    {uploadResult.mt_snps_seen.toLocaleString()}
+                  </span>{" "}
+                  mtDNA).
+                </div>
               </div>
 
-              {uploadResult.predicted_haplogroup ? (
-                <div className="rounded-lg border border-[#e879f9]/40 bg-[#e879f9]/12 p-2.5">
-                  <div className="font-serif text-base font-semibold text-[#f5efe2]">
-                    Estimated: {uploadResult.predicted_haplogroup.id} (
-                    {uploadResult.predicted_haplogroup.type})
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#d4cfc4]">
-                    Origin: {uploadResult.predicted_haplogroup.origin_region}
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {uploadResult.matched_snps.map((s) => (
-                      <span
-                        key={s.rsid}
-                        className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-[#f5d0fe]"
+              {/* Y-DNA Result Card (only when sex === 'male') */}
+              {uploadResult.sex === "male" && uploadResult.ydna && (
+                <div className="rounded-xl border border-[#e879f9]/40 bg-[#e879f9]/10 p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5d0fe]">
+                      Paternal Y-DNA · yhaplo
+                    </span>
+                    {uploadResult.ydna.haplogroup_record && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSelectHaplogroup(
+                            uploadResult.ydna!.haplogroup_record
+                          )
+                        }
+                        className={`rounded-full border px-2 py-0.5 font-mono text-[9px] transition ${
+                          selectedHaplogroup?.id ===
+                          uploadResult.ydna.haplogroup_record.id
+                            ? "border-[#e879f9] bg-[#e879f9]/30 text-white"
+                            : "border-white/20 bg-black/30 text-[#f5d0fe] hover:border-[#e879f9]"
+                        }`}
                       >
-                        {s.snp} ({s.rsid}: {s.observed_genotype})
-                      </span>
-                    ))}
+                        {selectedHaplogroup?.id ===
+                        uploadResult.ydna.haplogroup_record.id
+                          ? "Plotted on Map"
+                          : `Plot ${uploadResult.ydna.macro_haplogroup}`}
+                      </button>
+                    )}
                   </div>
-                </div>
-              ) : (
-                <div className="text-[11px] text-[#c5c0b4]">
-                  No diagnostic Y-DNA or mtDNA SNPs from our reference panel
-                  were matched in this file.
+
+                  {uploadResult.ydna.status === "called" &&
+                  uploadResult.ydna.terminal_haplogroup ? (
+                    <>
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                          {uploadResult.ydna.terminal_haplogroup}
+                        </span>
+                        {uploadResult.ydna.hg_snp && (
+                          <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] text-[#f5d0fe]">
+                            {uploadResult.ydna.hg_snp}
+                          </span>
+                        )}
+                        {uploadResult.ydna.macro_haplogroup && (
+                          <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#e6e2d8]">
+                            Macro: {uploadResult.ydna.macro_haplogroup}
+                          </span>
+                        )}
+                      </div>
+
+                      {uploadResult.ydna.haplogroup_record && (
+                        <div className="text-[11px] text-[#d4cfc4]">
+                          Origin:{" "}
+                          {uploadResult.ydna.haplogroup_record.origin_region}
+                        </div>
+                      )}
+
+                      {uploadResult.ydna.derived_snps.length > 0 && (
+                        <div>
+                          <div className="font-mono text-[9px] uppercase tracking-wider text-[#c5c0b4]">
+                            Derived SNPs on Path (
+                            {uploadResult.ydna.derived_snps.length})
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {uploadResult.ydna.derived_snps.map((s) => (
+                              <span
+                                key={`${s.position}-${s.snp}`}
+                                className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-[#f5d0fe]"
+                              >
+                                {s.snp} ({s.haplogroup}: {s.ancestral}→
+                                {s.observed})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {uploadResult.ydna.ancestral_snps_total > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowAncestralSnps((prev) => !prev)
+                            }
+                            className="font-mono text-[10px] text-[#b8b3a6] underline decoration-white/25 underline-offset-2 hover:text-white"
+                          >
+                            {showAncestralSnps ? "Hide" : "Show"} ancestral
+                            branch SNPs tested (
+                            {uploadResult.ydna.ancestral_snps_total})
+                          </button>
+                          {showAncestralSnps && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {uploadResult.ydna.ancestral_snps.map((s) => (
+                                <span
+                                  key={`anc-${s.position}-${s.snp}`}
+                                  className="rounded border border-white/10 bg-black/25 px-1.5 py-0.5 font-mono text-[9px] text-[#9c9789]"
+                                >
+                                  {s.snp} ({s.haplogroup}: {s.observed} anc)
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-[11px] text-[#d4cfc4]">
+                      {uploadResult.ydna.message}
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* mtDNA Result Card (ALWAYS rendered for every upload) */}
+              <div className="rounded-xl border border-cyan-400/35 bg-cyan-500/[0.08] p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-cyan-200">
+                    Maternal mtDNA · PhyloTree 17
+                  </span>
+                  {uploadResult.mtdna.haplogroup_record && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSelectHaplogroup(
+                          uploadResult.mtdna.haplogroup_record
+                        )
+                      }
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[9px] transition ${
+                        selectedHaplogroup?.id ===
+                        uploadResult.mtdna.haplogroup_record.id
+                          ? "border-cyan-300 bg-cyan-400/25 text-white"
+                          : "border-white/20 bg-black/30 text-cyan-100 hover:border-cyan-300"
+                      }`}
+                    >
+                      {selectedHaplogroup?.id ===
+                      uploadResult.mtdna.haplogroup_record.id
+                        ? "Plotted on Map"
+                        : `Plot ${uploadResult.mtdna.macro_haplogroup}`}
+                    </button>
+                  )}
+                </div>
+
+                {uploadResult.mtdna.mt_snps_seen === 0 ||
+                uploadResult.mtdna.status === "no_markers" ? (
+                  <div className="rounded-lg border border-white/10 bg-black/25 px-2.5 py-2 font-mono text-[11px] text-amber-200">
+                    0 mitochondrial (MT) markers found in this raw file
+                  </div>
+                ) : uploadResult.mtdna.status === "called" &&
+                  uploadResult.mtdna.terminal_haplogroup ? (
+                  <>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                        {uploadResult.mtdna.terminal_haplogroup}
+                      </span>
+                      {uploadResult.mtdna.macro_haplogroup && (
+                        <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#e6e2d8]">
+                          Macro: {uploadResult.mtdna.macro_haplogroup}
+                        </span>
+                      )}
+                      {uploadResult.mtdna.confidence !== null && (
+                        <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                          {Math.round(uploadResult.mtdna.confidence * 100)}% fit
+                        </span>
+                      )}
+                    </div>
+
+                    {uploadResult.mtdna.haplogroup_record && (
+                      <div className="text-[11px] text-[#d4cfc4]">
+                        Origin:{" "}
+                        {uploadResult.mtdna.haplogroup_record.origin_region}
+                      </div>
+                    )}
+
+                    {uploadResult.mtdna.derived_snps.length > 0 && (
+                      <div>
+                        <div className="font-mono text-[9px] uppercase tracking-wider text-[#c5c0b4]">
+                          Matched PhyloTree 17 Mutations (
+                          {uploadResult.mtdna.derived_snps_total ??
+                            uploadResult.mtdna.derived_snps.length}
+                          )
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {uploadResult.mtdna.derived_snps
+                            .slice(0, 14)
+                            .map((s) => (
+                              <span
+                                key={`mt-${s.position}-${s.snp}`}
+                                className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-cyan-100"
+                              >
+                                {s.snp} ({s.clade})
+                              </span>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-[11px] text-[#d4cfc4]">
+                    {uploadResult.mtdna.message}
+                  </div>
+                )}
+              </div>
 
               <p className="text-[10px] leading-relaxed text-[#8e8a7e]">
                 {uploadResult.disclaimer}

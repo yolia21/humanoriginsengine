@@ -7,6 +7,19 @@ DATA_DIR = Path(__file__).resolve().parent
 EMPIRES_DIR = DATA_DIR / "empires"
 SURNAMES_DIR = DATA_DIR / "surnames"
 LANGUAGES_DIR = DATA_DIR / "languages"
+DNA_DIR = DATA_DIR / "dna"
+
+PHYLOTREE_BASE_URL = (
+    "https://raw.githubusercontent.com/trianglegrrl/eveHap/HEAD/evehap/data"
+)
+PHYLOTREE_FILES = [
+    ("phylotree/tree-rcrs17.xml", "phylotree17_rcrs.xml"),
+    ("phylotree/weights-rcrs17.txt", "phylotree17_weights.txt"),
+    ("reference/rCRS.fasta", "rCRS.fasta"),
+    ("phylotree/tree-rsrs.xml", "phylotree17_rsrs.xml"),
+    ("phylotree/weights-rsrs.txt", "phylotree17_weights_rsrs.txt"),
+    ("reference/RSRS.fasta", "RSRS.fasta"),
+]
 
 EMPIRE_FILES = [
     "world_bc500.geojson",
@@ -55,6 +68,10 @@ def main() -> int:
     download_file(SURNAMES_URL, SURNAMES_DIR / "common-surnames-by-country.csv")
     download_file(GLOTTOLOG_LANGUAGES_URL, LANGUAGES_DIR / "languages.csv")
     download_file(GLOTTOLOG_VALUES_URL, LANGUAGES_DIR / "values.csv")
+
+    DNA_DIR.mkdir(parents=True, exist_ok=True)
+    for remote_rel, local_name in PHYLOTREE_FILES:
+        download_file(f"{PHYLOTREE_BASE_URL}/{remote_rel}", DNA_DIR / local_name)
     return 0
 
 
