@@ -33,6 +33,14 @@ class SurnameRecord(Base):
     pct_aian = Column(Float, nullable=True)
     pct_2prace = Column(Float, nullable=True)
     pct_hispanic = Column(Float, nullable=True)
+    # Phase 5D: provenance + curated origin metadata
+    source = Column(String(32), nullable=False, default="global_registry", index=True)
+    display_priority = Column(Integer, nullable=False, default=1, index=True)
+    origin_region = Column(String(256), nullable=True)
+    origin_lng = Column(Float, nullable=True)
+    origin_lat = Column(Float, nullable=True)
+    linguistic_roots = Column(Text, nullable=True)
+    historical_context = Column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_surnames_search_country", "search_key", "country_code"),

@@ -20,7 +20,7 @@ import {
   type SurnameResult,
 } from "@/lib/api";
 
-const QUICK_QUERIES = ["Smith", "Ali", "Khan", "Nguyen", "Garcia"];
+const QUICK_QUERIES = ["Olia", "Piperdi", "Akhtar", "Patel", "Khan"];
 
 function formatCensusDemographics(item: SurnameResult): string | null {
   const groups: { label: string; val: number | null | undefined }[] = [
@@ -32,7 +32,10 @@ function formatCensusDemographics(item: SurnameResult): string | null {
     { label: "2+ Races", val: item.pct_2prace },
   ];
   const valid = groups
-    .filter((g): g is { label: string; val: number } => typeof g.val === "number" && g.val >= 2.0)
+    .filter(
+      (g): g is { label: string; val: number } =>
+        typeof g.val === "number" && g.val >= 2.0
+    )
     .sort((a, b) => b.val - a.val)
     .slice(0, 2);
 
@@ -55,7 +58,7 @@ export function SurnameSearchPanel({
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Gemini AI fallback state
+  // Gemini AI fallback / origin analysis state
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
   const [aiResult, setAiResult] = useState<SurnameAiLookupResponse | null>(
     null
@@ -140,6 +143,96 @@ export function SurnameSearchPanel({
     }
   };
 
+  const isUsCensusOnly =
+    results.length > 0 &&
+    results.every(
+      (r) =>
+        r.source === "us_census" ||
+        (r.country_code === "US" && r.source !== "curated_origin")
+    );
+
+  const renderAiOriginCard = () => (
+    <>
+      {aiError && (
+        <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+          {aiError}
+        </div>
+      )}
+
+      {aiResult && (
+        <div className="rounded-2xl border border-[#d8b56c]/40 bg-[#d8b56c]/[0.08] p-3.5 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-serif text-lg font-semibold text-[#f7f2e7]">
+              {aiResult.surname}
+            </span>
+            <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-amber-200">
+              AI-Inferred
+            </span>
+          </div>
+
+          <div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+              Likely Origins
+            </div>
+            <p className="mt-0.5 leading-relaxed text-[#e6e2d8]">
+              {aiResult.likely_origins}
+            </p>
+          </div>
+
+          <div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+              Linguistic Roots
+            </div>
+            <p className="mt-0.5 leading-relaxed text-[#d4cfc4]">
+              {aiResult.linguistic_roots}
+            </p>
+          </div>
+
+          <div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+              Historical Context
+            </div>
+            <p className="mt-0.5 leading-relaxed text-[#c5c0b4]">
+              {aiResult.historical_context}
+            </p>
+          </div>
+
+          {aiResult.primary_regions.length > 0 && (
+            <div className="pt-1">
+              <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#9c9789]">
+                Primary Regions (Click to Fly)
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {aiResult.primary_regions.map((reg, idx) => {
+                  const isRegionSelected =
+                    selectedSurname?.is_ai_inferred &&
+                    selectedSurname.country_name === reg.name;
+                  return (
+                    <button
+                      key={`${reg.name}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        handleSelectAiRegion(aiResult.surname, reg, idx)
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                        isRegionSelected
+                          ? "border-[#d8b56c] bg-[#d8b56c]/25 text-[#fff4d6]"
+                          : "border-white/15 bg-black/30 text-[#d4cfc4] hover:border-[#d8b56c]/50 hover:text-white"
+                      }`}
+                    >
+                      <MapPin className="h-3 w-3 text-[#d8b56c]" />
+                      <span>{reg.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Search Box */}
@@ -150,7 +243,7 @@ export function SurnameSearchPanel({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 164k+ surnames (Smith, Ali, Khan)…"
+            placeholder="Search 164k+ surnames (Olia, Piperdi, Akhtar)…"
             aria-label="Search global surnames"
             className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2.5 pl-9 pr-9 text-sm text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#d8b56c]/60 focus:bg-white/[0.08]"
           />
@@ -189,7 +282,7 @@ export function SurnameSearchPanel({
         {isSearching && (
           <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#9c9789]">
             <Loader2 className="h-4 w-4 animate-spin text-[#d8b56c]" />
-            <span>Searching 164,684 surname records…</span>
+            <span>Searching 164,732 surname records…</span>
           </div>
         )}
 
@@ -203,8 +296,9 @@ export function SurnameSearchPanel({
           <div className="px-2 py-8 text-center">
             <Users className="mx-auto h-7 w-7 text-[#d8b56c]/45" />
             <p className="mt-2.5 text-xs leading-relaxed text-[#9c9789]">
-              Search across 75 national surname registries and 162,253 US
-              Census surnames—or analyze rare surnames with AI onomastics.
+              Search curated Gujarati &amp; South Asian origins, 75 national
+              registries, and 162,253 US Census residence records—or analyze
+              true linguistic origins with AI.
             </p>
           </div>
         )}
@@ -245,95 +339,61 @@ export function SurnameSearchPanel({
               </div>
             </div>
 
-            {aiError && (
-              <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                {aiError}
-              </div>
-            )}
-
-            {aiResult && (
-              <div className="rounded-2xl border border-[#d8b56c]/40 bg-[#d8b56c]/[0.08] p-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-serif text-lg font-semibold text-[#f7f2e7]">
-                    {aiResult.surname}
-                  </span>
-                  <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-amber-200">
-                    AI-Inferred
-                  </span>
-                </div>
-
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
-                    Likely Origins
-                  </div>
-                  <p className="mt-0.5 leading-relaxed text-[#e6e2d8]">
-                    {aiResult.likely_origins}
-                  </p>
-                </div>
-
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
-                    Linguistic Roots
-                  </div>
-                  <p className="mt-0.5 leading-relaxed text-[#d4cfc4]">
-                    {aiResult.linguistic_roots}
-                  </p>
-                </div>
-
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
-                    Historical Context
-                  </div>
-                  <p className="mt-0.5 leading-relaxed text-[#c5c0b4]">
-                    {aiResult.historical_context}
-                  </p>
-                </div>
-
-                {aiResult.primary_regions.length > 0 && (
-                  <div className="pt-1">
-                    <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#9c9789]">
-                      Primary Regions (Click to Fly)
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {aiResult.primary_regions.map((reg, idx) => {
-                        const isRegionSelected =
-                          selectedSurname?.is_ai_inferred &&
-                          selectedSurname.country_name === reg.name;
-                        return (
-                          <button
-                            key={`${reg.name}-${idx}`}
-                            type="button"
-                            onClick={() =>
-                              handleSelectAiRegion(aiResult.surname, reg, idx)
-                            }
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
-                              isRegionSelected
-                                ? "border-[#d8b56c] bg-[#d8b56c]/25 text-[#fff4d6]"
-                                : "border-white/15 bg-black/30 text-[#d4cfc4] hover:border-[#d8b56c]/50 hover:text-white"
-                            }`}
-                          >
-                            <MapPin className="h-3 w-3 text-[#d8b56c]" />
-                            <span>{reg.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            {renderAiOriginCard()}
           </div>
         )}
 
         {!isSearching && !error && results.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-mono uppercase tracking-[0.16em] text-[#8e8a7e]">
+          <div className="space-y-2">
+            {/* US Census-only banner: always offer AI True Origin Lookup */}
+            {isUsCensusOnly && (
+              <div className="space-y-2 rounded-xl border border-white/12 bg-white/[0.035] p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] leading-relaxed text-[#b8b3a6]">
+                    Matched in{" "}
+                    <span className="text-[#f5efe2]">
+                      US 2010 Census Residence
+                    </span>{" "}
+                    records (where bearers live, not historical surname origin).
+                  </p>
+                  <span className="shrink-0 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-amber-200">
+                    AI-Inferred
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isAnalyzingAi}
+                  onClick={handleAnalyzeWithAi}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#d8b56c]/50 bg-[#d8b56c]/18 px-3 py-2 text-xs font-medium text-[#f7e6bf] transition hover:bg-[#d8b56c]/28 disabled:opacity-50"
+                >
+                  {isAnalyzingAi ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d8b56c]" />
+                      <span>Analyzing true origin…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-[#d8b56c]" />
+                      <span>Analyze True Origin with AI</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {renderAiOriginCard()}
+
+            <div className="flex items-center justify-between px-2 pt-0.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#8e8a7e]">
               <span>{results.length} matching records</span>
               <span>Click to locate</span>
             </div>
 
             {results.map((item) => {
               const isSelected = selectedSurname?.id === item.id;
+              const isUsCensus =
+                item.source === "us_census" ||
+                item.country_name.includes("2010 Census Residence");
+              const isCuratedOrigin = item.source === "curated_origin";
               const demoSummary =
                 item.country_code === "US"
                   ? formatCensusDemographics(item)
@@ -347,12 +407,14 @@ export function SurnameSearchPanel({
                   className={`group w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
                     isSelected
                       ? "border-[#d8b56c]/60 bg-[#d8b56c]/15"
+                      : isCuratedOrigin
+                      ? "border-emerald-400/25 bg-emerald-500/[0.06] hover:border-emerald-400/50 hover:bg-emerald-500/[0.11]"
                       : "border-white/[0.06] bg-white/[0.025] hover:border-[#d8b56c]/35 hover:bg-white/[0.06]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-baseline gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate font-serif text-lg font-semibold leading-tight text-[#f5efe2]">
                           {item.surname}
                         </span>
@@ -362,14 +424,53 @@ export function SurnameSearchPanel({
                               {item.localized_name}
                             </span>
                           )}
+                        {isCuratedOrigin && (
+                          <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-emerald-200">
+                            Curated Origin
+                          </span>
+                        )}
+                        {isUsCensus && (
+                          <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-[#b8b3a6]">
+                            US Census Registry
+                          </span>
+                        )}
                       </div>
+
                       <div className="mt-1 flex items-center gap-1.5 text-xs text-[#c5c0b4]">
-                        <MapPin className="h-3 w-3 shrink-0 text-[#d8b56c]" />
-                        <span className="truncate">{item.country_name}</span>
+                        <MapPin
+                          className={`h-3 w-3 shrink-0 ${
+                            isCuratedOrigin
+                              ? "text-emerald-300"
+                              : "text-[#d8b56c]"
+                          }`}
+                        />
+                        <span className="truncate">
+                          {isCuratedOrigin && item.origin_region
+                            ? `${item.origin_region}, ${item.country_name}`
+                            : isUsCensus
+                            ? "United States (2010 Census Residence)"
+                            : item.country_name}
+                        </span>
                         <span className="rounded bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-[#a5a093]">
                           {item.country_code}
                         </span>
                       </div>
+
+                      {isCuratedOrigin && item.linguistic_roots && (
+                        <div className="mt-1 text-[11px] leading-snug text-[#d4cfc4]">
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-300/90">
+                            Roots:{" "}
+                          </span>
+                          {item.linguistic_roots}
+                        </div>
+                      )}
+
+                      {isCuratedOrigin && item.historical_context && (
+                        <div className="mt-0.5 text-[10.5px] leading-relaxed text-[#a5a093]">
+                          {item.historical_context}
+                        </div>
+                      )}
+
                       {demoSummary && (
                         <div className="mt-1 truncate font-mono text-[10px] text-[#9c9789]">
                           {demoSummary}
@@ -390,6 +491,10 @@ export function SurnameSearchPanel({
                       ) : item.percent !== null ? (
                         <div className="mt-0.5 font-mono text-[11px] text-[#b8b3a6]">
                           {item.percent.toFixed(2)}%
+                        </div>
+                      ) : isCuratedOrigin ? (
+                        <div className="mt-0.5 font-mono text-[9.5px] text-emerald-300/85">
+                          {item.name_group || "Origin"}
                         </div>
                       ) : (
                         <div className="mt-0.5 font-mono text-[10px] text-[#78746a]">
@@ -449,8 +554,8 @@ export default function SurnameSidebar({
             Surname Intelligence
           </h1>
           <p className="mt-0.5 text-xs text-[#9c9789]">
-            Query 164,684 global &amp; US Census surname records or analyze with
-            AI.
+            Query 164,732 curated origin, global &amp; US Census residence
+            records.
           </p>
         </div>
 

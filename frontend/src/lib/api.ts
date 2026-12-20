@@ -19,6 +19,13 @@ export interface SurnameResult {
   pct_2prace?: number | null;
   pct_hispanic?: number | null;
   name_group: string | null;
+  source?: "curated_origin" | "global_registry" | "us_census" | string;
+  display_priority?: number;
+  origin_region?: string | null;
+  origin_lng?: number | null;
+  origin_lat?: number | null;
+  linguistic_roots?: string | null;
+  historical_context?: string | null;
   custom_lng?: number | null;
   custom_lat?: number | null;
   is_ai_inferred?: boolean;

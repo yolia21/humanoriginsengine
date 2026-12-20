@@ -20,6 +20,13 @@ DATA_DIR = ROOT_DIR / "data"
 EMPIRES_DIR = DATA_DIR / "empires"
 SURNAMES_CSV = DATA_DIR / "surnames" / "common-surnames-by-country.csv"
 US_CENSUS_SURNAMES_CSV = DATA_DIR / "surnames" / "Names_2010Census.csv"
+SOUTH_ASIAN_SURNAMES_CSV = DATA_DIR / "surnames" / "south_asian_surnames.csv"
+US_CENSUS_LABEL = "United States (2010 Census Residence)"
+
+# display_priority: higher sorts first in search results
+PRIORITY_CURATED_ORIGIN = 3
+PRIORITY_GLOBAL_REGISTRY = 2
+PRIORITY_US_CENSUS = 1
 LANGUAGES_CSV = DATA_DIR / "languages" / "languages.csv"
 VALUES_CSV = DATA_DIR / "languages" / "values.csv"
 
@@ -91,11 +98,59 @@ def load_classifications() -> dict[str, str]:
     return classifications
 
 
-def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int]:
-    """Load and deduplicate `common-surnames-by-country.csv` + `Names_2010Census.csv`."""
+def _empty_origin_fields() -> dict[str, Any]:
+    return {
+        "origin_region": None,
+        "origin_lng": None,
+        "origin_lat": None,
+        "linguistic_roots": None,
+        "historical_context": None,
+    }
+
+
+def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
+    """Load and deduplicate curated South Asian origins + global registries + US 2010 Census residence."""
     dedup_map: dict[tuple[str, str], dict[str, Any]] = {}
     global_rows_loaded = 0
     census_rows_loaded = 0
+    curated_rows_loaded = 0
+
+    # 0. Curated South Asian / Gujarati surname origins (highest display priority)
+    if SOUTH_ASIAN_SURNAMES_CSV.exists():
+        with SOUTH_ASIAN_SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                name = (row.get("surname") or "").strip()
+                cc = (row.get("country_code") or "").strip().upper()
+                if not name or not cc:
+                    continue
+                norm_key = normalize_search_text(name)
+                dedup_map[(f"ORIGIN:{cc}", norm_key)] = {
+                    "country_code": cc,
+                    "country_name": (row.get("country_name") or get_country_name(cc)).strip(),
+                    "rank": None,
+                    "row_index": None,
+                    "name_group": (row.get("name_group") or "").strip() or None,
+                    "localized_name": None,
+                    "romanized_name": name,
+                    "search_key": norm_key,
+                    "count": None,
+                    "percent": None,
+                    "prop100k": None,
+                    "pct_white": None,
+                    "pct_black": None,
+                    "pct_api": None,
+                    "pct_aian": None,
+                    "pct_2prace": None,
+                    "pct_hispanic": None,
+                    "source": "curated_origin",
+                    "display_priority": PRIORITY_CURATED_ORIGIN,
+                    "origin_region": (row.get("origin_region") or "").strip() or None,
+                    "origin_lng": parse_float(row.get("origin_lng")),
+                    "origin_lat": parse_float(row.get("origin_lat")),
+                    "linguistic_roots": (row.get("linguistic_roots") or "").strip() or None,
+                    "historical_context": (row.get("historical_context") or "").strip() or None,
+                }
+                curated_rows_loaded += 1
 
     # 1. Global national surname registries (75 countries)
     with SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
@@ -140,12 +195,15 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int]:
                 "pct_aian": None,
                 "pct_2prace": None,
                 "pct_hispanic": None,
+                "source": "global_registry",
+                "display_priority": PRIORITY_GLOBAL_REGISTRY,
+                **_empty_origin_fields(),
             }
             global_rows_loaded += 1
 
-    # 2. US 2010 Census surnames (~162,253 surnames)
+    # 2. US 2010 Census surnames (~162,253 surnames) -- RESIDENCE data, never an origin claim
     if US_CENSUS_SURNAMES_CSV.exists():
-        us_country_name = get_country_name("US")
+        us_country_name = US_CENSUS_LABEL
         with US_CENSUS_SURNAMES_CSV.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
             reader = csv.DictReader(f)
             for row in reader:
@@ -187,6 +245,8 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int]:
                     existing["pct_aian"] = pct_aian
                     existing["pct_2prace"] = pct_2prace
                     existing["pct_hispanic"] = pct_hispanic
+                    # Existing global-registry US row: keep registry provenance but label as residence
+                    existing["country_name"] = US_CENSUS_LABEL
                 else:
                     display_name = format_census_surname(raw_name)
                     dedup_map[dedup_key] = {
@@ -207,10 +267,13 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int]:
                         "pct_aian": pct_aian,
                         "pct_2prace": pct_2prace,
                         "pct_hispanic": pct_hispanic,
+                        "source": "us_census",
+                        "display_priority": PRIORITY_US_CENSUS,
+                        **_empty_origin_fields(),
                     }
                 census_rows_loaded += 1
 
-    return list(dedup_map.values()), global_rows_loaded, census_rows_loaded
+    return list(dedup_map.values()), global_rows_loaded, census_rows_loaded, curated_rows_loaded
 
 
 def ingest() -> None:
@@ -257,7 +320,7 @@ def ingest() -> None:
         db.flush()
 
         # 2. Load & deduplicate global surnames + US 2010 Census surnames
-        surname_rows, global_cnt, census_cnt = load_deduplicated_surnames()
+        surname_rows, global_cnt, census_cnt, curated_cnt = load_deduplicated_surnames()
         surname_insert = SurnameRecord.__table__.insert()
         for start in range(0, len(surname_rows), BATCH_SIZE):
             db.execute(surname_insert, surname_rows[start : start + BATCH_SIZE])
@@ -322,7 +385,7 @@ def ingest() -> None:
         print(f"Indexed {len(year_records)} historical years: {[r.year for r in year_records]}")
         print(
             f"Ingested {len(surname_rows):,} deduplicated surname records "
-            f"(global={global_cnt:,}, us_2010_census={census_cnt:,}) into origins.db"
+            f"(curated_origin={curated_cnt:,}, global={global_cnt:,}, us_2010_census={census_cnt:,}) into origins.db"
         )
         print(
             f"Ingested {len(language_rows):,} Glottolog languages/families "

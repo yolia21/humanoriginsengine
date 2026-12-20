@@ -148,6 +148,15 @@ def _serialize_surname(r: SurnameRecord) -> dict[str, Any]:
         "pct_2prace": r.pct_2prace,
         "pct_hispanic": r.pct_hispanic,
         "name_group": r.name_group,
+        "source": r.source,
+        "display_priority": r.display_priority,
+        "origin_region": r.origin_region,
+        "origin_lng": r.origin_lng,
+        "origin_lat": r.origin_lat,
+        "custom_lng": r.origin_lng,
+        "custom_lat": r.origin_lat,
+        "linguistic_roots": r.linguistic_roots,
+        "historical_context": r.historical_context,
     }
 
 
@@ -179,6 +188,7 @@ def search_surnames(
         .order_by(
             desc(SurnameRecord.search_key == norm),
             desc(SurnameRecord.localized_name == raw_q),
+            desc(SurnameRecord.display_priority),
             desc(SurnameRecord.count.isnot(None)),
             desc(SurnameRecord.count),
             asc(SurnameRecord.rank),
@@ -201,6 +211,7 @@ def search_surnames(
                 )
             )
             .order_by(
+                desc(SurnameRecord.display_priority),
                 desc(SurnameRecord.count.isnot(None)),
                 desc(SurnameRecord.count),
                 asc(SurnameRecord.rank),

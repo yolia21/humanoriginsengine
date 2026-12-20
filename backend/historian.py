@@ -1,6 +1,8 @@
 """Grounded AI Historian using the official google-genai SDK with deterministic local fallback."""
 import json
+import math
 import os
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -26,10 +28,94 @@ SYSTEM_INSTRUCTION = (
     "facts provided in the RETRIEVED_CONTEXT JSON below. "
     "STRICT GROUNDING RULES:\n"
     "1. NEVER invent surname etymologies, dates, genetic links, or historical claims not explicitly present in RETRIEVED_CONTEXT.\n"
-    "2. Explicitly note when a requested dimension is not selected or when no direct link exists in the retrieved datasets.\n"
-    "3. Cite the dataset names naturally (e.g., Historical Basemaps, Glottolog 5.4, Global Surname Registry, DNA Haplogroup Reference).\n"
-    "4. Keep the tone scholarly, clear, and accessible."
+    "2. Explicitly distinguish contemporary census residence (e.g., 'United States (2010 Census Residence)') from historical or ethnic surname origins—NEVER call a US Census residence entry an 'American' origin.\n"
+    "3. When referencing historical polities, highlight the largest major empires listed in `major_polities`.\n"
+    "4. Vary your opening sentence naturally to fit the selected era, region, and active evidence; NEVER use a repetitive boilerplate opening like 'During the historical epoch of X, represented by Y named polities...'.\n"
+    "5. Cite dataset names naturally (Historical Basemaps, Glottolog 5.4, Global Surname Registry, DNA Reference) and keep the tone scholarly, vivid, and concise."
 )
+
+_NON_STATE_KEYWORDS = (
+    "hunter-gatherer",
+    "hunter gatherer",
+    "hunters",
+    "farmers",
+    "pastoralist",
+    "pastoral nomads",
+    "peoples",
+    "cultures",
+    "tribes",
+    "siberians",
+    "touareg",
+    "khoisan",
+    "thule",
+    "tupis",
+    "tungus",
+    "austronesians",
+)
+_POLITY_AREA_CACHE: dict[str, list[str]] = {}
+
+
+def _ring_area_spherical(ring: list[Any]) -> float:
+    if len(ring) < 3:
+        return 0.0
+    mean_lat = sum(pt[1] for pt in ring) / len(ring)
+    cos_lat = max(0.05, math.cos(math.radians(mean_lat)))
+    area = 0.0
+    n = len(ring)
+    for i in range(n):
+        x1, y1 = ring[i][0], ring[i][1]
+        x2, y2 = ring[(i + 1) % n][0], ring[(i + 1) % n][1]
+        if abs(x2 - x1) > 180:
+            continue
+        area += x1 * y2 - x2 * y1
+    return abs(area) * 0.5 * cos_lat
+
+
+def _geometry_area(geom: dict[str, Any] | None) -> float:
+    if not geom:
+        return 0.0
+    gtype = geom.get("type")
+    coords = geom.get("coordinates") or []
+    if gtype == "Polygon" and coords:
+        return _ring_area_spherical(coords[0])
+    if gtype == "MultiPolygon":
+        return sum(_ring_area_spherical(poly[0]) for poly in coords if poly)
+    return 0.0
+
+
+def rank_major_polities(gj_path: Path, top_k: int = 8) -> list[str]:
+    """Rank named empires/polities in a GeoJSON snapshot from largest to smallest
+    spherical geographic footprint (never alphabetically).
+    """
+    cache_key = str(gj_path)
+    if cache_key in _POLITY_AREA_CACHE:
+        return _POLITY_AREA_CACHE[cache_key][:top_k]
+
+    gj = json.loads(gj_path.read_text(encoding="utf-8"))
+    state_areas: dict[str, float] = defaultdict(float)
+    all_areas: dict[str, float] = defaultdict(float)
+
+    for feat in gj.get("features", []):
+        props = feat.get("properties") or {}
+        name = str(props.get("NAME") or "").strip()
+        if not name:
+            continue
+        area = _geometry_area(feat.get("geometry"))
+        all_areas[name] += area
+        low = name.lower()
+        if not any(kw in low for kw in _NON_STATE_KEYWORDS):
+            state_areas[name] += area
+
+    ranked = [
+        nm for nm, _ in sorted(state_areas.items(), key=lambda item: (-item[1], item[0]))
+    ]
+    if len(ranked) < top_k:
+        for nm, _ in sorted(all_areas.items(), key=lambda item: (-item[1], item[0])):
+            if nm not in ranked:
+                ranked.append(nm)
+
+    _POLITY_AREA_CACHE[cache_key] = ranked[:16]
+    return _POLITY_AREA_CACHE[cache_key][:top_k]
 
 
 def format_year_label(year: int) -> str:
@@ -53,22 +139,14 @@ def gather_context(
         yr_rec = db.query(HistoricalYear).filter(HistoricalYear.year == year).first()
         if yr_rec:
             gj_path = EMPIRES_DIR / yr_rec.filename
-            sample_polities: list[str] = []
+            major_polities: list[str] = []
             if gj_path.exists():
-                gj = json.loads(gj_path.read_text(encoding="utf-8"))
-                names = sorted(
-                    {
-                        str((f.get("properties") or {}).get("NAME")).strip()
-                        for f in gj.get("features", [])
-                        if (f.get("properties") or {}).get("NAME")
-                    }
-                )
-                sample_polities = names[:12]
+                major_polities = rank_major_polities(gj_path, top_k=8)
             context["historical_epoch"] = {
                 "year": year,
                 "label": format_year_label(year),
                 "named_polities_count": yr_rec.named_empire_count,
-                "sample_polities": sample_polities,
+                "major_polities": major_polities,
             }
             sources.append("Historical Basemaps")
 
@@ -104,6 +182,7 @@ def gather_context(
             )
             .order_by(
                 desc(SurnameRecord.search_key == q_low),
+                desc(SurnameRecord.display_priority),
                 desc(SurnameRecord.count.isnot(None)),
                 desc(SurnameRecord.count),
                 asc(SurnameRecord.rank),
@@ -114,11 +193,16 @@ def gather_context(
         if rows:
             context["surname"] = {
                 "query": q,
-                "top_countries": [
+                "top_records": [
                     {
                         "surname": r.romanized_name or r.localized_name,
                         "country": r.country_name,
                         "country_code": r.country_code,
+                        "source": r.source,
+                        "is_residence_only": r.source == "us_census",
+                        "origin_region": r.origin_region,
+                        "linguistic_roots": r.linguistic_roots,
+                        "historical_context": r.historical_context,
                         "rank": r.rank,
                         "count": r.count,
                     }
@@ -187,18 +271,41 @@ def build_local_synthesis(context: dict[str, Any]) -> str:
     epoch = context.get("historical_epoch")
     active_migs = context.get("active_migrations") or []
     if epoch:
+        majors = epoch.get("major_polities") or []
+        top_empires_str = (
+            ", ".join(majors[:4]) + (f", and {majors[4]}" if len(majors) > 4 else "")
+            if majors
+            else "regional polities across Afro-Eurasia and the Americas"
+        )
         mig_sentence = (
-            " Active migration corridors overlapping this epoch include "
+            " Overlapping macro-migration corridors during this period include "
             + ", ".join(f"{m['name']} ({m['range']})" for m in active_migs[:4])
             + "."
             if active_migs
-            else " None of the 8 indexed macro-migration corridors peak directly during this snapshot year."
+            else " None of the 8 indexed macro-migration corridors peak directly in this snapshot year."
         )
-        paragraphs.append(
-            f"In the {epoch['label']} atlas snapshot (Historical Basemaps), "
-            f"{epoch['named_polities_count']} named polities and civilizations are mapped across the globe."
-            + mig_sentence
-        )
+        yr_val = epoch["year"]
+        if yr_val < 0:
+            opener = (
+                f"Across the ancient world of {epoch['label']}, territorial power centered on "
+                f"{top_empires_str} among {epoch['named_polities_count']} mapped polities (Historical Basemaps)."
+            )
+        elif yr_val < 1000:
+            opener = (
+                f"By {epoch['label']}, the largest mapped geopolitical powers spanned "
+                f"{top_empires_str}, anchoring a landscape of {epoch['named_polities_count']} polities (Historical Basemaps)."
+            )
+        elif yr_val < 1600:
+            opener = (
+                f"In {epoch['label']}, Eurasian and global political geography was dominated by "
+                f"{top_empires_str}, alongside {epoch['named_polities_count'] - min(len(majors), 5)} smaller states (Historical Basemaps)."
+            )
+        else:
+            opener = (
+                f"Entering {epoch['label']}, transcontinental imperial domains—led in geographic extent by "
+                f"{top_empires_str}—framed {epoch['named_polities_count']} indexed polities (Historical Basemaps)."
+            )
+        paragraphs.append(opener + mig_sentence)
 
     lang = context.get("language")
     surname = context.get("surname")
@@ -213,20 +320,43 @@ def build_local_synthesis(context: dict[str, Any]) -> str:
                 f"belongs to the {root_fam} lineage ({chain}) within the {lang.get('macroarea') or 'global'} macroarea."
             )
         if surname:
-            top = surname["top_countries"][0]
-            count_note = f" ({top['count']:,} bearers)" if top.get("count") else ""
-            rank_note = f", ranked #{top['rank']}" if top.get("rank") else ""
-            others = [c["country"] for c in surname["top_countries"][1:4]]
-            other_note = (
-                f" Additional high-frequency registries include {', '.join(others)}."
-                if others
-                else ""
-            )
-            parts.append(
-                f"In the Global Surname Registry, \"{top['surname']}\" appears most prominently in "
-                f"{top['country']}{rank_note}{count_note}.{other_note} "
-                "Note that modern national surname registries reflect contemporary distribution rather than a direct etymological link unless corroborated by linguistic records."
-            )
+            recs = surname["top_records"]
+            top = recs[0]
+            if top.get("source") == "curated_origin" and top.get("origin_region"):
+                root_clause = (
+                    f" Linguistic roots: {top['linguistic_roots']}."
+                    if top.get("linguistic_roots")
+                    else ""
+                )
+                hist_clause = (
+                    f" {top['historical_context']}"
+                    if top.get("historical_context")
+                    else ""
+                )
+                parts.append(
+                    f"In the Surname DB, \"{top['surname']}\" has documented regional roots in "
+                    f"{top['origin_region']}, {top['country']}.{root_clause}{hist_clause}"
+                )
+            elif top.get("is_residence_only"):
+                count_note = f" ({top['count']:,} bearers)" if top.get("count") else ""
+                rank_note = f", ranked #{top['rank']:,}" if top.get("rank") else ""
+                parts.append(
+                    f"In the {top['country']} dataset, \"{top['surname']}\" is recorded{rank_note}{count_note}. "
+                    "This reflects contemporary US residence distribution rather than historical or ethnic surname origin."
+                )
+            else:
+                count_note = f" ({top['count']:,} bearers)" if top.get("count") else ""
+                rank_note = f", ranked #{top['rank']}" if top.get("rank") else ""
+                others = [c["country"] for c in recs[1:4] if not c.get("is_residence_only")]
+                other_note = (
+                    f" Additional high-frequency registries include {', '.join(others)}."
+                    if others
+                    else ""
+                )
+                parts.append(
+                    f"In the Global Surname Registry, \"{top['surname']}\" appears prominently in "
+                    f"{top['country']}{rank_note}{count_note}.{other_note}"
+                )
         paragraphs.append(" ".join(parts))
 
     hap = context.get("haplogroup")
