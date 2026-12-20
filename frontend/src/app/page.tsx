@@ -15,7 +15,10 @@ import {
   X,
 } from "lucide-react";
 import AtlasMap from "@/components/AtlasMap";
-import DnaPanel, { type DnaSubMode } from "@/components/DnaPanel";
+import DnaPanel, {
+  type DnaSubMode,
+  type G25MapViewMode,
+} from "@/components/DnaPanel";
 import LanguagePanel from "@/components/LanguagePanel";
 import MigrationPanel from "@/components/MigrationPanel";
 import OriginsBrief from "@/components/OriginsBrief";
@@ -28,6 +31,7 @@ import {
   fetchLanguageTree,
   fetchMigrations,
   fetchYears,
+  type AncientOriginsResult,
   type EmpireFeatureCollection,
   type G25Match,
   type HaplogroupRecord,
@@ -129,6 +133,9 @@ export default function HomePage() {
   const [selectedHaplogroup, setSelectedHaplogroup] =
     useState<HaplogroupRecord | null>(null);
   const [g25Matches, setG25Matches] = useState<G25Match[]>([]);
+  const [ancientOrigins, setAncientOrigins] =
+    useState<AncientOriginsResult | null>(null);
+  const [g25MapView, setG25MapView] = useState<G25MapViewMode>("populations");
 
   // Explicit layer toggles for the dedicated World Map tool
   const [worldLayers, setWorldLayers] = useState<WorldMapLayers>({
@@ -243,6 +250,7 @@ export default function HomePage() {
     setShowAllMigrations(false);
     setSelectedHaplogroup(null);
     setG25Matches([]);
+    setAncientOrigins(null);
   }, []);
 
   const namedEmpireCount = useMemo(() => {
@@ -309,6 +317,14 @@ export default function HomePage() {
       ? g25Matches
       : [];
 
+  const mapHgFarmerComponents =
+    (activeTool === "g25" ||
+      (activeTool === "world-map" && worldLayers.g25)) &&
+    g25MapView === "hg_farmer" &&
+    ancientOrigins
+      ? ancientOrigins.components
+      : [];
+
   const showTimeline =
     activeTool === "migrations" ||
     (activeTool === "world-map" && worldLayers.empires);
@@ -368,6 +384,10 @@ export default function HomePage() {
             onSelectHaplogroup={setSelectedHaplogroup}
             g25Matches={g25Matches}
             onSetG25Matches={setG25Matches}
+            ancientOrigins={ancientOrigins}
+            onSetAncientOrigins={setAncientOrigins}
+            g25MapView={g25MapView}
+            onSetG25MapView={setG25MapView}
           />
         );
       case "dna-upload":
@@ -521,7 +541,11 @@ export default function HomePage() {
               selectedHaplogroup={mapHaplogroup}
               onClearHaplogroup={() => setSelectedHaplogroup(null)}
               g25Matches={mapG25Matches}
-              onClearG25={() => setG25Matches([])}
+              onClearG25={() => {
+                setG25Matches([]);
+                setAncientOrigins(null);
+              }}
+              hgFarmerComponents={mapHgFarmerComponents}
             />
 
             {/* Mobile Floating Tool Panel Toggle */}

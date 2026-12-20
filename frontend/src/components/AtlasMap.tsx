@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import {
   formatYearRange,
+  type AncientOriginComponent,
   type EmpireFeatureCollection,
   type G25Match,
   type HaplogroupRecord,
@@ -131,6 +132,7 @@ interface AtlasMapProps {
   onClearHaplogroup: () => void;
   g25Matches: G25Match[];
   onClearG25: () => void;
+  hgFarmerComponents?: AncientOriginComponent[];
 }
 
 export default function AtlasMap({
@@ -147,6 +149,7 @@ export default function AtlasMap({
   onClearHaplogroup,
   g25Matches,
   onClearG25,
+  hgFarmerComponents = [],
 }: AtlasMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -400,8 +403,43 @@ export default function AtlasMap({
     };
   }, [selectedHaplogroup]);
 
-  // 5. G25 Genetic Proximity Circles (brighter & larger = closer Euclidean distance)
+  // 5. G25 Genetic Proximity Circles OR Hunter-Gatherer & Farmer Homelands
   const g25GeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
+    if (hgFarmerComponents.length > 0) {
+      return {
+        type: "FeatureCollection",
+        features: hgFarmerComponents
+          .filter(
+            (c) =>
+              typeof c.lat === "number" &&
+              typeof c.lon === "number" &&
+              (c.lat !== 0 || c.lon !== 0)
+          )
+          .map((c, idx) => {
+            const weight = Math.min(1, c.percentage / 60);
+            return {
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [c.lon as number, c.lat as number],
+              },
+              properties: {
+                rank: idx + 1,
+                name: c.name,
+                era: c.category || "Ancient",
+                region: `${c.percentage.toFixed(1)}% · ${c.category || "Ancestral Component"}`,
+                distance: `${c.percentage.toFixed(1)}%`,
+                haloColor: c.color || "#d8b56c",
+                coreColor: c.color || "#f5e1b3",
+                haloRadius: 14 + weight * 22,
+                coreRadius: 6 + weight * 7,
+                opacity: 0.55 + weight * 0.4,
+              },
+            };
+          }),
+      };
+    }
+
     if (g25Matches.length === 0) {
       return { type: "FeatureCollection", features: [] };
     }
@@ -422,6 +460,8 @@ export default function AtlasMap({
             era: m.era,
             region: m.region,
             distance: m.distance.toFixed(4),
+            haloColor: "#e879f9",
+            coreColor: "#f0abfc",
             haloRadius: 12 + closeness * 16,
             coreRadius: 4.5 + closeness * 4.5,
             opacity: 0.35 + closeness * 0.6,
@@ -429,7 +469,7 @@ export default function AtlasMap({
         };
       }),
     };
-  }, [g25Matches]);
+  }, [g25Matches, hgFarmerComponents]);
 
   // Initialize MapLibre GL JS once
   useEffect(() => {
@@ -803,7 +843,7 @@ export default function AtlasMap({
         source: G25_SOURCE_ID,
         paint: {
           "circle-radius": ["get", "haloRadius"],
-          "circle-color": "#e879f9",
+          "circle-color": ["coalesce", ["get", "haloColor"], "#e879f9"],
           "circle-opacity": ["*", ["get", "opacity"], 0.35],
           "circle-blur": 0.5,
         },
@@ -814,7 +854,7 @@ export default function AtlasMap({
         source: G25_SOURCE_ID,
         paint: {
           "circle-radius": ["get", "coreRadius"],
-          "circle-color": "#f0abfc",
+          "circle-color": ["coalesce", ["get", "coreColor"], "#f0abfc"],
           "circle-opacity": ["get", "opacity"],
           "circle-stroke-color": "#0b0e15",
           "circle-stroke-width": 1.6,
@@ -1062,7 +1102,7 @@ export default function AtlasMap({
     }
   }, [dnaArcGeoJson, dnaArrowsGeoJson, dnaOriginGeoJson, selectedHaplogroup, mapLoaded]);
 
-  // Sync G25 Proximity Circles + Fit Bounds to Top 5
+  // Sync G25 Proximity Circles or HG/Farmer Homelands + Fit Bounds
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
@@ -1070,18 +1110,36 @@ export default function AtlasMap({
       map.getSource(G25_SOURCE_ID) as maplibregl.GeoJSONSource | undefined
     )?.setData(g25GeoJson);
 
-    if (g25Matches.length > 0) {
+    if (hgFarmerComponents.length > 0) {
+      const pts = hgFarmerComponents
+        .filter(
+          (c) =>
+            typeof c.lat === "number" &&
+            typeof c.lon === "number" &&
+            (c.lat !== 0 || c.lon !== 0)
+        )
+        .map((c) => [c.lon as number, c.lat as number] as [number, number]);
+      if (pts.length > 0) {
+        const bounds = new maplibregl.LngLatBounds(pts[0], pts[0]);
+        for (const pt of pts) bounds.extend(pt);
+        map.fitBounds(bounds, {
+          padding: { top: 80, bottom: 90, left: 80, right: 80 },
+          maxZoom: 4.2,
+          duration: 1100,
+        });
+      }
+    } else if (g25Matches.length > 0) {
       const top = g25Matches.slice(0, 6);
       const first: [number, number] = [top[0].longitude, top[0].latitude];
       const bounds = new maplibregl.LngLatBounds(first, first);
       for (const m of top) bounds.extend([m.longitude, m.latitude]);
       map.fitBounds(bounds, {
-        padding: { top: 95, bottom: 150, left: 420, right: 120 },
+        padding: { top: 80, bottom: 90, left: 80, right: 80 },
         maxZoom: 4.5,
-        duration: 1200,
+        duration: 1100,
       });
     }
-  }, [g25GeoJson, g25Matches, mapLoaded]);
+  }, [g25GeoJson, g25Matches, hgFarmerComponents, mapLoaded]);
 
   // Fit bounds when user clicks a specific Migration corridor
   useEffect(() => {

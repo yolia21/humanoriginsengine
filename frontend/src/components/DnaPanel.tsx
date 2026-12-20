@@ -79,12 +79,17 @@ function getFitQuality(fitDistance: number): {
 }
 
 export type DnaSubMode = "haplogroups" | "g25" | "upload";
+export type G25MapViewMode = "populations" | "hg_farmer";
 
 interface DnaPanelProps {
   selectedHaplogroup: HaplogroupRecord | null;
   onSelectHaplogroup: (hap: HaplogroupRecord | null) => void;
   g25Matches: G25Match[];
   onSetG25Matches: (matches: G25Match[]) => void;
+  ancientOrigins?: AncientOriginsResult | null;
+  onSetAncientOrigins?: (ao: AncientOriginsResult | null) => void;
+  g25MapView?: G25MapViewMode;
+  onSetG25MapView?: (mode: G25MapViewMode) => void;
   lockedMode?: DnaSubMode;
   onNavigateMode?: (mode: DnaSubMode) => void;
 }
@@ -94,6 +99,10 @@ export default function DnaPanel({
   onSelectHaplogroup,
   g25Matches,
   onSetG25Matches,
+  ancientOrigins: externalAncientOrigins,
+  onSetAncientOrigins,
+  g25MapView = "populations",
+  onSetG25MapView,
   lockedMode,
   onNavigateMode,
 }: DnaPanelProps) {
@@ -129,8 +138,16 @@ export default function DnaPanel({
   );
   const [isComputingG25, setIsComputingG25] = useState(false);
   const [g25Error, setG25Error] = useState<string | null>(null);
-  const [ancientOrigins, setAncientOrigins] =
+  const [internalAncientOrigins, setInternalAncientOrigins] =
     useState<AncientOriginsResult | null>(null);
+  const ancientOrigins =
+    externalAncientOrigins !== undefined
+      ? externalAncientOrigins
+      : internalAncientOrigins;
+  const setAncientOrigins = (ao: AncientOriginsResult | null) => {
+    setInternalAncientOrigins(ao);
+    if (onSetAncientOrigins) onSetAncientOrigins(ao);
+  };
 
   // Raw DNA upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -970,16 +987,16 @@ export default function DnaPanel({
             </div>
           )}
 
-          {/* Ancient Origins (Hunter-Gatherer & Neolithic Farmer Admixture) */}
+          {/* Hunter-Gatherer & Farmer Ancient Admixture Breakdown (NNLS) */}
           {ancientOrigins && ancientOrigins.components.length > 0 && (
             <div className="rounded-xl border border-[#d8b56c]/35 bg-[#d8b56c]/[0.06] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#f2d699]">
-                    Ancient Origins
+                    Hunter-Gatherer &amp; Farmer
                   </div>
                   <div className="text-[10px] text-[#9c9789]">
-                    Hunter-Gatherer &amp; Neolithic Farmer Model
+                    Simplex NNLS Ancient Admixture Breakdown
                   </div>
                 </div>
                 {(() => {
@@ -994,15 +1011,90 @@ export default function DnaPanel({
                 })()}
               </div>
 
+              {/* Stacked Proportional Bar */}
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                {ancientOrigins.components.map((comp) => (
+                  <div
+                    key={`stack-${comp.group_key}`}
+                    title={`${comp.name}: ${comp.percentage.toFixed(1)}%`}
+                    style={{
+                      width: `${comp.percentage}%`,
+                      backgroundColor:
+                        comp.color || getAncientOriginColor(comp.group_key),
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Category Summary Pills (Farmer / Hunter-Gatherer / Pastoralist) */}
+              {ancientOrigins.category_totals &&
+                Object.keys(ancientOrigins.category_totals).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(ancientOrigins.category_totals)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([cat, pct]) => (
+                        <span
+                          key={`cat-${cat}`}
+                          className="rounded-full border border-white/12 bg-black/30 px-2 py-0.5 font-mono text-[9.5px] text-[#e6e2d8]"
+                        >
+                          {cat}:{" "}
+                          <span className="font-semibold text-[#f5e1b3]">
+                            {pct.toFixed(1)}%
+                          </span>
+                        </span>
+                      ))}
+                  </div>
+                )}
+
+              {/* Map Overlay Mode Toggle */}
+              {onSetG25MapView && (
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/30 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onSetG25MapView("populations")}
+                    className={`rounded-md py-1 font-mono text-[9.5px] uppercase tracking-wider transition ${
+                      g25MapView === "populations"
+                        ? "bg-[#e879f9]/22 text-[#fae8ff]"
+                        : "text-[#9c9789] hover:text-white"
+                    }`}
+                  >
+                    Map: Closest Pops
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetG25MapView("hg_farmer")}
+                    className={`rounded-md py-1 font-mono text-[9.5px] uppercase tracking-wider transition ${
+                      g25MapView === "hg_farmer"
+                        ? "bg-[#d8b56c]/25 text-[#fff4d6]"
+                        : "text-[#9c9789] hover:text-white"
+                    }`}
+                  >
+                    Map: HG &amp; Farmer
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-2">
                 {ancientOrigins.components.map((comp) => {
-                  const barColor = getAncientOriginColor(comp.group_key);
+                  const barColor =
+                    comp.color || getAncientOriginColor(comp.group_key);
                   return (
                     <div key={comp.group_key} className="space-y-1">
                       <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                        <span className="truncate font-medium text-[#f5efe2]">
-                          {comp.name}
-                        </span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: barColor }}
+                          />
+                          <span className="truncate font-medium text-[#f5efe2]">
+                            {comp.name}
+                          </span>
+                          {comp.category && (
+                            <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.2 font-mono text-[8.5px] text-[#9aa4b5]">
+                              {comp.category}
+                            </span>
+                          )}
+                        </div>
                         <span className="shrink-0 font-mono text-[11px] font-semibold text-[#f7e6bf]">
                           {comp.percentage.toFixed(1)}%
                         </span>

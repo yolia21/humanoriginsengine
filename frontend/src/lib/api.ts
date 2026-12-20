@@ -238,11 +238,16 @@ export interface AncientOriginComponent {
   name: string;
   percentage: number;
   group_key: string;
+  category?: "Farmer" | "Hunter-Gatherer" | "Pastoralist" | string;
+  lat?: number;
+  lon?: number;
+  color?: string;
 }
 
 export interface AncientOriginsResult {
   fit_distance: number;
   components: AncientOriginComponent[];
+  category_totals?: Record<string, number>;
 }
 
 export interface G25DistanceResponse {

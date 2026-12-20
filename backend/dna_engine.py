@@ -38,6 +38,7 @@ G25_REFERENCE_PATH = DATA_DIR / "g25_reference.json"
 MODERN_G25_TXT = DNA_DIR / "Global25_PCA_modern_pop_averages_scaled.txt"
 ANCIENT_G25_TXT = DNA_DIR / "Global25_PCA_pop_averages_scaled.txt"
 ANCIENT_ORIGINS_G25_TXT = DNA_DIR / "ancient_origins_g25.txt"
+G25_HG_FARMER_JSON = DNA_DIR / "g25_hg_farmer.json"
 
 YTREE_MODERN_GZ = DNA_DIR / "ytree_modern.json.gz"
 
@@ -367,7 +368,7 @@ def _project_onto_simplex(v: np.ndarray) -> np.ndarray:
 
 
 def get_ancient_origins_index() -> dict[str, Any]:
-    """Load and cache the 34-row Hunter-Gatherer & Neolithic Farmer G25 reference matrix."""
+    """Load and cache the 34-row Hunter-Gatherer & Farmer G25 reference matrix from g25_hg_farmer.json."""
     global _ANCIENT_ORIGINS_CACHE
     if _ANCIENT_ORIGINS_CACHE is not None:
         return _ANCIENT_ORIGINS_CACHE
@@ -375,8 +376,30 @@ def get_ancient_origins_index() -> dict[str, Any]:
     labels: list[str] = []
     group_keys: list[str] = []
     vectors: list[list[float]] = []
+    group_meta: dict[str, dict[str, Any]] = {}
 
-    if ANCIENT_ORIGINS_G25_TXT.exists():
+    if G25_HG_FARMER_JSON.exists():
+        payload = json.loads(G25_HG_FARMER_JSON.read_text(encoding="utf-8"))
+        for entry in payload.get("entries", []):
+            vec = entry.get("coords")
+            if not isinstance(vec, list) or len(vec) != 25:
+                continue
+            label = str(entry.get("id", "")).strip()
+            gkey = str(entry.get("group_key") or label.split(":")[0]).strip()
+            if not label or not gkey:
+                continue
+            labels.append(label)
+            group_keys.append(gkey)
+            vectors.append([float(x) for x in vec])
+            if gkey not in group_meta:
+                group_meta[gkey] = {
+                    "group": entry.get("group") or gkey.replace("_", " "),
+                    "category": entry.get("category") or "Hunter-Gatherer",
+                    "lat": float(entry.get("lat", 0.0)),
+                    "lon": float(entry.get("lon", 0.0)),
+                    "color": entry.get("color") or "#d8b56c",
+                }
+    elif ANCIENT_ORIGINS_G25_TXT.exists():
         with ANCIENT_ORIGINS_G25_TXT.open("r", encoding="utf-8", newline="") as f:
             for row in csv.reader(f):
                 if len(row) != 26:
@@ -388,9 +411,18 @@ def get_ancient_origins_index() -> dict[str, Any]:
                     vec = [float(x) for x in row[1:]]
                 except ValueError:
                     continue
+                gkey = label.split(":")[0].strip()
                 labels.append(label)
-                group_keys.append(label.split(":")[0].strip())
+                group_keys.append(gkey)
                 vectors.append(vec)
+                if gkey not in group_meta:
+                    group_meta[gkey] = {
+                        "group": gkey.replace("_", " "),
+                        "category": "Farmer" if "Farmer" in gkey else ("Pastoralist" if "Pastoralist" in gkey else "Hunter-Gatherer"),
+                        "lat": 0.0,
+                        "lon": 0.0,
+                        "color": "#d8b56c",
+                    }
 
     # A has shape (25, K) so A @ w reconstructs the 25-dim G25 vector
     A = (
@@ -406,6 +438,7 @@ def get_ancient_origins_index() -> dict[str, Any]:
     _ANCIENT_ORIGINS_CACHE = {
         "labels": labels,
         "group_keys": group_keys,
+        "group_meta": group_meta,
         "A": A,
         "gram": gram,
         "step_size": 1.0 / lipschitz,
@@ -414,7 +447,7 @@ def get_ancient_origins_index() -> dict[str, Any]:
 
 
 def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str, Any]:
-    """Solve simplex-constrained least-squares admixture:
+    """Solve simplex-constrained least-squares admixture (NNLS on the probability simplex):
     minimize ||A @ w - target||_2^2 subject to w >= 0, sum(w) == 1.
     """
     target = (
@@ -427,10 +460,11 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
     gram: np.ndarray = ao["gram"]
     step: float = ao["step_size"]
     group_keys: list[str] = ao["group_keys"]
+    group_meta: dict[str, dict[str, Any]] = ao["group_meta"]
 
     k = A.shape[1]
     if k == 0:
-        return {"fit_distance": 0.0, "components": []}
+        return {"fit_distance": 0.0, "components": [], "category_totals": {}}
 
     b = A.T @ target
     w = np.full(k, 1.0 / k, dtype=np.float64)
@@ -456,7 +490,7 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
 
     fit_distance = float(np.linalg.norm(A @ w - target))
 
-    # Aggregate weights by top-level group_key (before first ':')
+    # Aggregate weights by parent group_key (e.g. Sub-Saharan_African, Ancient_Ancestral_South_Indian, Australian)
     grouped: dict[str, float] = defaultdict(float)
     for gkey, weight in zip(group_keys, w):
         grouped[gkey] += float(weight)
@@ -472,14 +506,21 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
     total_kept = sum(pct for _, pct in kept)
     normalized = [(gkey, (pct / total_kept) * 100.0) for gkey, pct in kept]
 
-    rounded_items = [
-        {
-            "name": gkey.replace("_", " "),
-            "percentage": round(pct, 1),
-            "group_key": gkey,
-        }
-        for gkey, pct in normalized
-    ]
+    rounded_items = []
+    for gkey, pct in normalized:
+        meta = group_meta.get(gkey, {})
+        rounded_items.append(
+            {
+                "name": meta.get("group") or gkey.replace("_", " "),
+                "percentage": round(pct, 1),
+                "group_key": gkey,
+                "category": meta.get("category", "Hunter-Gatherer"),
+                "lat": meta.get("lat", 0.0),
+                "lon": meta.get("lon", 0.0),
+                "color": meta.get("color", "#d8b56c"),
+            }
+        )
+
     # Reconcile 0.1% rounding residual on the largest component so sum == 100.0%
     residual = round(100.0 - sum(c["percentage"] for c in rounded_items), 1)
     if rounded_items and abs(residual) <= 0.5:
@@ -487,9 +528,16 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
             rounded_items[0]["percentage"] + residual, 1
         )
 
+    cat_totals: dict[str, float] = defaultdict(float)
+    for item in rounded_items:
+        cat_totals[item["category"]] = round(
+            cat_totals[item["category"]] + item["percentage"], 1
+        )
+
     return {
         "fit_distance": round(fit_distance, 4),
         "components": rounded_items,
+        "category_totals": dict(cat_totals),
     }
 
 
