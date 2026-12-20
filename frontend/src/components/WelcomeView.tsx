@@ -3,6 +3,7 @@
 import {
   Activity,
   ArrowRight,
+  Cpu,
   Database,
   Dna,
   GitBranch,
@@ -20,6 +21,7 @@ export type KladiaToolId =
   | "languages"
   | "migrations"
   | "dna-clades"
+  | "k36"
   | "g25"
   | "dna-upload"
   | "world-map";
@@ -53,6 +55,15 @@ const TOOL_CARDS: {
       "Search 9,846 Y-DNA clades (73,981 SNPs) and 5,435 mtDNA clades in FTDNA Macro-SNP format with multi-waypoint Globetrekker paths.",
     accent: "from-fuchsia-400/20 to-purple-400/5 border-fuchsia-400/30 hover:border-fuchsia-300/60",
     icon: Dna,
+  },
+  {
+    id: "k36",
+    title: "K36 & Simulated G25",
+    badge: "100% Browser",
+    description:
+      "Run Eurogenes K36 ADMIXTURE (165k SNPs) entirely locally in a Web Worker and generate Simulated G25 coordinates in one click.",
+    accent: "from-teal-400/20 to-emerald-400/5 border-teal-400/35 hover:border-teal-300/65",
+    icon: Cpu,
   },
   {
     id: "g25",

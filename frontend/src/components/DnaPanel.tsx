@@ -90,6 +90,8 @@ interface DnaPanelProps {
   onSetAncientOrigins?: (ao: AncientOriginsResult | null) => void;
   g25MapView?: G25MapViewMode;
   onSetG25MapView?: (mode: G25MapViewMode) => void;
+  pendingG25Csv?: string | null;
+  onConsumePendingG25?: () => void;
   lockedMode?: DnaSubMode;
   onNavigateMode?: (mode: DnaSubMode) => void;
 }
@@ -103,6 +105,8 @@ export default function DnaPanel({
   onSetAncientOrigins,
   g25MapView = "populations",
   onSetG25MapView,
+  pendingG25Csv,
+  onConsumePendingG25,
   lockedMode,
   onNavigateMode,
 }: DnaPanelProps) {
@@ -273,6 +277,14 @@ export default function DnaPanel({
       setIsComputingG25(false);
     }
   };
+
+  useEffect(() => {
+    if (!pendingG25Csv || subMode !== "g25") return;
+    setG25Input(pendingG25Csv);
+    void handleRunG25(pendingG25Csv, "Simulated G25 (via Eurogenes K36)");
+    if (onConsumePendingG25) onConsumePendingG25();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingG25Csv, subMode]);
 
   const handleSelectPreset = (preset: G25Preset) => {
     const formatted = `${preset.id},${preset.vector.join(",")}`;

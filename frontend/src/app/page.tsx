@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  Cpu,
   Dna,
   GitBranch,
   Home,
@@ -19,6 +20,7 @@ import DnaPanel, {
   type DnaSubMode,
   type G25MapViewMode,
 } from "@/components/DnaPanel";
+import K36Panel from "@/components/K36Panel";
 import LanguagePanel from "@/components/LanguagePanel";
 import MigrationPanel from "@/components/MigrationPanel";
 import OriginsBrief from "@/components/OriginsBrief";
@@ -26,6 +28,7 @@ import { SurnameSearchPanel } from "@/components/SurnameSidebar";
 import TimelineSlider from "@/components/TimelineSlider";
 import WelcomeView, { type KladiaToolId } from "@/components/WelcomeView";
 import WorldMapPanel, { type WorldMapLayers } from "@/components/WorldMapPanel";
+import type { K36WorkerResult } from "@/workers/k36Worker";
 import {
   fetchEmpires,
   fetchLanguageTree,
@@ -85,6 +88,13 @@ const NAV_ITEMS: {
     accent: "fuchsia",
   },
   {
+    id: "k36",
+    label: "K36 & Sim G25",
+    subtitle: "100% browser-local Eurogenes K36 EM calculator + Simulated G25.",
+    icon: Cpu,
+    accent: "teal",
+  },
+  {
     id: "g25",
     label: "G25",
     subtitle: "Compare 1,872 modern & ancient populations + Ancient Origins modeling.",
@@ -136,6 +146,8 @@ export default function HomePage() {
   const [ancientOrigins, setAncientOrigins] =
     useState<AncientOriginsResult | null>(null);
   const [g25MapView, setG25MapView] = useState<G25MapViewMode>("populations");
+  const [k36Result, setK36Result] = useState<K36WorkerResult | null>(null);
+  const [pendingG25Csv, setPendingG25Csv] = useState<string | null>(null);
 
   // Explicit layer toggles for the dedicated World Map tool
   const [worldLayers, setWorldLayers] = useState<WorldMapLayers>({
@@ -243,6 +255,12 @@ export default function HomePage() {
     setWorldLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
+  const handleAnalyzeK36InG25 = useCallback((simulatedG25Csv: string) => {
+    setPendingG25Csv(simulatedG25Csv);
+    setActiveTool("g25");
+    setMobileSheet("none");
+  }, []);
+
   const handleClearAllOverlays = useCallback(() => {
     setSelectedSurname(null);
     setSelectedLanguageTree(null);
@@ -317,13 +335,30 @@ export default function HomePage() {
       ? g25Matches
       : [];
 
-  const mapHgFarmerComponents =
-    (activeTool === "g25" ||
-      (activeTool === "world-map" && worldLayers.g25)) &&
-    g25MapView === "hg_farmer" &&
-    ancientOrigins
-      ? ancientOrigins.components
-      : [];
+  const mapHgFarmerComponents = useMemo(() => {
+    if (activeTool === "k36" && k36Result) {
+      return k36Result.components
+        .filter((c) => c.percentage >= 2.0)
+        .map((c) => ({
+          name: c.name,
+          percentage: c.percentage,
+          group_key: c.name,
+          category: "Eurogenes K36",
+          lat: c.lat,
+          lon: c.lon,
+          color: c.color,
+        }));
+    }
+    if (
+      (activeTool === "g25" ||
+        (activeTool === "world-map" && worldLayers.g25)) &&
+      g25MapView === "hg_farmer" &&
+      ancientOrigins
+    ) {
+      return ancientOrigins.components;
+    }
+    return [];
+  }, [activeTool, k36Result, worldLayers.g25, g25MapView, ancientOrigins]);
 
   const showTimeline =
     activeTool === "migrations" ||
@@ -375,6 +410,14 @@ export default function HomePage() {
             onSetG25Matches={setG25Matches}
           />
         );
+      case "k36":
+        return (
+          <K36Panel
+            k36Result={k36Result}
+            onSetK36Result={setK36Result}
+            onAnalyzeInG25={handleAnalyzeK36InG25}
+          />
+        );
       case "g25":
         return (
           <DnaPanel
@@ -388,6 +431,8 @@ export default function HomePage() {
             onSetAncientOrigins={setAncientOrigins}
             g25MapView={g25MapView}
             onSetG25MapView={setG25MapView}
+            pendingG25Csv={pendingG25Csv}
+            onConsumePendingG25={() => setPendingG25Csv(null)}
           />
         );
       case "dna-upload":

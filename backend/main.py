@@ -8,6 +8,7 @@ from typing import Any
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import asc, case, desc, or_
@@ -59,6 +60,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 
 class G25Request(BaseModel):
@@ -96,9 +98,25 @@ def serialize_language(rec: LanguageRecord) -> dict[str, Any]:
     }
 
 
+def _get_process_ram_mb() -> float | None:
+    """Read live Linux resident set size (VmRSS) from /proc/self/status."""
+    proc_status = Path("/proc/self/status")
+    if not proc_status.exists():
+        return None
+    try:
+        for line in proc_status.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("VmRSS:"):
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    return round(int(parts[1]) / 1024.0, 1)
+    except OSError:
+        return None
+    return None
+
+
 @app.get("/api/health")
-def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+def health_check() -> dict[str, Any]:
+    return {"status": "ok", "ram_mb": _get_process_ram_mb()}
 
 
 # --- Phase 1 Endpoints ---
