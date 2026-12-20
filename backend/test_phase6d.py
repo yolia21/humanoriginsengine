@@ -1,9 +1,7 @@
-"""Phase 6D Verification Suite:
+"""Phase 6D Verification Suite (Big Y & FTDNA CSV):
 1. Synthetic Big Y .vcf AND .vcf.gz (GRCh38) accurately call C-Z5899 with is_bigy=True and novel_variants_count >= 1.
-2. Synthetic FTDNA CSV SNP list (M201+, M285+, P20+) calls G1a1.
+2. Synthetic FTDNA CSV SNP list (M201+, M285+, P20+) calls G-P20 (ISOGG G1a1).
 3. Uploading a .bam file returns HTTP 400 with the clear Big Y guidance message.
-4. predict_haplogroup_from_strs predicts R1a, R1b, J2a, G2a, and C1b (C-M356) as #1 from modal Y-37 strings.
-5. compare_ystr_profiles returns GD=0 for identical profiles and exact step distance for mutated profiles.
 """
 import gzip
 import sys
@@ -17,7 +15,6 @@ from fastapi.testclient import TestClient
 
 from dna_engine import get_modern_ytree_index
 from main import app
-from ystr_engine import compare_ystr_profiles, predict_haplogroup_from_strs
 
 
 def _build_synthetic_bigy_vcf_grch38() -> str:
@@ -120,51 +117,7 @@ def test_bigy_vcf_and_ftdna_csv_and_bam_guard() -> None:
     print(f"  [OK] .bam guardrail -> HTTP 400: {r_bam.json()['detail']}")
 
 
-def test_ystr_predictor_and_gd() -> None:
-    client = TestClient(app)
-
-    # 4. Predict R1b and C1b via real public Y-37 strings on /api/dna/ystr/predict
-    r1b_str = "13 24 14 11 11-14 12 12 12 13 13 29 17 9-10 11 11 25 15 19 29 15-15-17-17 11 11 19-23 16 15 18 17 36-38 12 12"
-    r_pred = client.post("/api/dna/ystr/predict", json={"str_input": r1b_str})
-    assert r_pred.status_code == 200
-    top_r1b = r_pred.json()["top_predictions"][0]
-    assert top_r1b["macro_clade"] == "R1b", f"Expected R1b, got {top_r1b}"
-    print(f"  [OK] /api/dna/ystr/predict R1b -> #1 {top_r1b['clade']} ({top_r1b['probability_pct']}%, GD={top_r1b['closest_kit_gd']})")
-
-    # 5. Pairwise GD calculator: identical -> GD=0; 3 mutations -> exact GD
-    base_vals = [13, 24, 14, 11, 11, 14, 12, 12, 12, 13, 13, 29, 17, 9, 10, 11, 11, 25, 15, 19, 29, 15, 15, 17, 17, 11, 11, 19, 23, 16, 15, 18, 17, 36, 38, 12, 12]
-    base_str = " ".join(str(v) for v in base_vals)
-
-    same = compare_ystr_profiles(base_str, base_str)
-    assert same["genetic_distance"] == 0, f"Expected GD=0, got {same['genetic_distance']}"
-    assert same["compared_markers"] == 37
-    print(f"  [OK] Identical Y-37 profiles -> GD={same['genetic_distance']} / {same['compared_markers']}")
-
-    mut_vals = list(base_vals)
-    mut_vals[0] += 1   # DYS393 (+1 step)
-    mut_vals[1] += 2   # DYS390 (+2 steps)
-    mut_vals[4] += 3   # DYS385a (multi-copy: capped at +1 step!)
-    mut_str = " ".join(str(v) for v in mut_vals)
-
-    r_cmp = client.post(
-        "/api/dna/ystr/compare",
-        json={"profile_a": base_str, "profile_b": mut_str},
-    )
-    assert r_cmp.status_code == 200
-    cmp_data = r_cmp.json()
-    assert cmp_data["genetic_distance"] == 4, (
-        f"Expected GD=4 (1+2+1 multicopy cap), got {cmp_data['genetic_distance']}"
-    )
-    assert len(cmp_data["differing_markers"]) == 3
-    print(
-        f"  [OK] Mutated Y-37 profiles -> GD={cmp_data['genetic_distance']} / {cmp_data['compared_markers']} "
-        f"({[d['marker'] for d in cmp_data['differing_markers']]})"
-    )
-
-
 if __name__ == "__main__":
-    print("=== Phase 6D Test 1: Big Y (.vcf, .vcf.gz, FTDNA CSV) & .bam Guardrail ===")
+    print("=== Phase 6D Test: Big Y (.vcf, .vcf.gz, FTDNA CSV) & .bam Guardrail ===")
     test_bigy_vcf_and_ftdna_csv_and_bam_guard()
-    print("\n=== Phase 6D Test 2: Y-STR Haplogroup Predictor & Pairwise GD ===")
-    test_ystr_predictor_and_gd()
     print("\nALL PHASE 6D TESTS PASSED!")

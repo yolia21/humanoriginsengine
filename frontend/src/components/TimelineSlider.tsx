@@ -35,7 +35,7 @@ export default function TimelineSlider({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-2.5 z-20 flex justify-center px-2.5 md:bottom-5 md:px-4">
+    <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-20 flex justify-center px-2.5 md:bottom-4 md:px-4">
       <div className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-white/12 bg-[#0b0e15]/88 px-3 py-2 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl md:px-5 md:py-3.5">
         {/* Header Row */}
         <div className="flex items-center justify-between gap-2 md:gap-4">

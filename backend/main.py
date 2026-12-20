@@ -1,4 +1,4 @@
-"""FastAPI backend for The Human Origins Engine (Phases 1, 2 & 3)."""
+"""FastAPI backend for Kladia — Deep Origins & Lineage."""
 import json
 import os
 import unicodedata
@@ -26,7 +26,6 @@ from dna_engine import (
 )
 from historian import lookup_surname_with_ai, synthesize_origins_brief
 from models import HistoricalYear, LanguageRecord, SurnameRecord
-from ystr_engine import compare_ystr_profiles, predict_haplogroup_from_strs
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 EMPIRES_DIR = ROOT_DIR / "data" / "empires"
@@ -44,11 +43,12 @@ ALLOWED_ORIGINS = [
 ]
 
 app = FastAPI(
-    title="The Human Origins Engine API",
-    version="4.0.0",
+    title="Kladia API",
+    version="5.0.0",
     description=(
-        "Historical empire boundaries, global surname intelligence, Glottolog language roots, "
-        "human migration corridors, real Eurogenes G25 DNA correlation, and Grounded AI Historian."
+        "Kladia — Deep Origins & Lineage: historical empire boundaries, global surname intelligence, "
+        "Glottolog language roots, human migration corridors, Eurogenes G25 DNA correlation, "
+        "and FTDNA-standardized Y-DNA/mtDNA phylogenetic analysis."
     ),
 )
 
@@ -73,16 +73,6 @@ class AnalyzeRequest(BaseModel):
     language_id: str | None = None
     haplogroup_id: str | None = None
     g25_top_match: dict[str, Any] | None = None
-
-
-class YStrPredictRequest(BaseModel):
-    str_input: str
-    macro_filter: str | None = None
-
-
-class YStrCompareRequest(BaseModel):
-    profile_a: str
-    profile_b: str
 
 
 def normalize_query(q: str) -> str:
@@ -578,24 +568,6 @@ def upload_raw_dna(
         raise HTTPException(status_code=400, detail="Missing uploaded filename.")
     try:
         return parse_raw_dna_fileobj(file.file, file.filename, sex=sex)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.post("/api/dna/ystr/predict")
-def ystr_predict(payload: YStrPredictRequest) -> dict[str, Any]:
-    try:
-        return predict_haplogroup_from_strs(
-            payload.str_input, macro_filter=payload.macro_filter
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.post("/api/dna/ystr/compare")
-def ystr_compare(payload: YStrCompareRequest) -> dict[str, Any]:
-    try:
-        return compare_ystr_profiles(payload.profile_a, payload.profile_b)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

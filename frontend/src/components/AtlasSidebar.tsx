@@ -96,7 +96,7 @@ export default function AtlasSidebar({
           <div className="flex items-center gap-2">
             <Compass className="h-4 w-4 text-[#d8b56c]" />
             <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#d8b56c]">
-              Human Origins Engine
+              Kladia
             </span>
           </div>
           {isMobileSheet ? (

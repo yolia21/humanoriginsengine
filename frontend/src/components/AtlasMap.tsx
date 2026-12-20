@@ -341,7 +341,7 @@ export default function AtlasMap({
               idx === 0
                 ? `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`
                 : "Later Dispersal",
-            clade_stage: selectedHaplogroup.id,
+            clade_stage: selectedHaplogroup.ftdna_name ?? selectedHaplogroup.id,
           }));
 
     const coords: [number, number][] = rawWaypoints.map((w) => [w.lng, w.lat]);
@@ -359,7 +359,7 @@ export default function AtlasMap({
             type: "Feature",
             geometry: { type: "LineString", coordinates: curved },
             properties: {
-              id: selectedHaplogroup.id,
+              id: selectedHaplogroup.ftdna_name ?? selectedHaplogroup.id,
               type: selectedHaplogroup.type,
               origin: selectedHaplogroup.origin_region,
               age: `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`,
@@ -384,7 +384,7 @@ export default function AtlasMap({
             coordinates: [w.lng, w.lat],
           },
           properties: {
-            id: selectedHaplogroup.id,
+            id: selectedHaplogroup.ftdna_name ?? selectedHaplogroup.id,
             type: selectedHaplogroup.type,
             origin: selectedHaplogroup.origin_region,
             age: `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`,
@@ -962,7 +962,15 @@ export default function AtlasMap({
 
     mapRef.current = map;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.resize();
+    });
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
     return () => {
+      resizeObserver.disconnect();
       markerRef.current?.remove();
       markerRef.current = null;
       map.remove();

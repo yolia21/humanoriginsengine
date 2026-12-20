@@ -23,9 +23,12 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "The Human Origins Engine — Historical Atlas & Surname Intelligence",
+  title: "Kladia — Deep Origins & Lineage",
   description:
-    "Interactive historical civilization boundaries and global surname intelligence atlas.",
+    "Kladia: FTDNA-standardized Y-DNA & mtDNA phylogenetics, Eurogenes G25 autosomal ancestry, global surnames, Glottolog languages, and 5,000 years of historical geography.",
+  icons: {
+    icon: "/kladia-logo.jpg",
+  },
 };
 
 export default function RootLayout({

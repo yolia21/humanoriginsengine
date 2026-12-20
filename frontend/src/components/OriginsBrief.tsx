@@ -199,8 +199,8 @@ export default function OriginsBrief({
 
   return (
     <>
-      {/* Desktop (>= 768px) Right Floating Brief */}
-      <div className="pointer-events-none fixed right-4 top-28 bottom-24 z-20 hidden flex-col items-end md:flex">
+      {/* Desktop (>= 768px) Right Floating Brief inside Map Pane */}
+      <div className="pointer-events-none absolute right-4 top-24 bottom-24 z-20 hidden flex-col items-end md:flex">
         {!isDesktopOpen && (
           <button
             type="button"

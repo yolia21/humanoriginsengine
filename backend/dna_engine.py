@@ -1171,14 +1171,34 @@ def _format_terminal_clade_name(ycc_clade: str, terminal_snp: str | None) -> str
     return f"{trunk}-{terminal_snp}"
 
 
+def _format_ydna_macro_snp(
+    clade: str,
+    clade_snps: dict[str, list[str]],
+    preferred_snp: str | None = None,
+) -> str:
+    """Format a Y-DNA clade in FTDNA Macro-SNP format (e.g. 'C-Z5899', 'G-P20', 'R-Z93'),
+    preserving basal phylogenetic trunks (A0-T, BT, CT, CF, F, etc.).
+    """
+    if not clade or clade in BACKBONE_TRUNKS or not clade[0].isalpha():
+        return clade
+    if preferred_snp:
+        return f"{clade[0]}-{preferred_snp}"
+    snps = clade_snps.get(clade, [])
+    if snps:
+        return f"{clade[0]}-{snps[0]}"
+    return clade
+
+
 def _build_phylogenetic_breadcrumb(
     ancestor_chain: list[str],
     own_pos: dict[str, list[dict[str, Any]]],
     terminal_display: str,
+    clade_snps: dict[str, list[str]] | None = None,
 ) -> list[str]:
-    """Construct an ordered, human-readable phylogenetic path from root to terminal clade."""
+    """Construct an ordered FTDNA Macro-SNP phylogenetic path from root to terminal clade."""
     path_labels: list[str] = []
     last_idx = len(ancestor_chain) - 1
+    snps_map = clade_snps or {}
 
     for idx, clade in enumerate(ancestor_chain):
         if idx == last_idx:
@@ -1186,15 +1206,14 @@ def _build_phylogenetic_breadcrumb(
             continue
 
         pos_snps = own_pos.get(clade, [])
-        is_structural = clade in ("A0-T", "BT", "CT", "CF", "DE", "F", "GHIJK", "IJK", "K", "P") or len(clade) <= 4
+        is_structural = clade in BACKBONE_TRUNKS or len(clade) <= 3
         if not is_structural and not pos_snps:
             continue
 
-        if len(clade) > 5 and pos_snps:
-            rep_snp = pos_snps[0]["snp"]
-            path_labels.append(f"{clade} ({rep_snp})")
-        else:
-            path_labels.append(clade)
+        rep_snp = pos_snps[0]["snp"] if pos_snps else None
+        lbl = _format_ydna_macro_snp(clade, snps_map, preferred_snp=rep_snp)
+        if not path_labels or path_labels[-1] != lbl:
+            path_labels.append(lbl)
 
     return path_labels
 
@@ -1567,7 +1586,9 @@ def call_ydna_modern(
     sibling_negatives.sort(key=lambda s: (len(s["haplogroup"]), s["snp"]))
     negative_snps = (child_negatives + sibling_negatives)[:30]
 
-    breadcrumb = _build_phylogenetic_breadcrumb(winning_chain, own_pos, terminal_display)
+    breadcrumb = _build_phylogenetic_breadcrumb(
+        winning_chain, own_pos, terminal_display, clade_snps=idx["clade_snps"]
+    )
     macro_id, macro_record = resolve_macro_haplogroup(best_clade, "Y-DNA")
 
     # Private / Novel Variant Detection for Big Y VCF uploads
@@ -1995,32 +2016,39 @@ def _serialize_ydna_clade(
     root_name = yt["root"]
 
     raw_parent = parents.get(clade)
-    parent_clade = None if (not raw_parent or raw_parent == root_name) else raw_parent
-    children = sorted(children_of.get(clade, []))[:10]
+    parent_clade = (
+        None
+        if (not raw_parent or raw_parent == root_name)
+        else _format_ydna_macro_snp(raw_parent, clade_snps)
+    )
+    children = [
+        _format_ydna_macro_snp(c, clade_snps)
+        for c in sorted(children_of.get(clade, []))[:10]
+    ]
     def_snps = clade_snps.get(clade, [])[:12]
     if matched_snp and matched_snp.upper() not in {s.upper() for s in def_snps}:
         def_snps = [matched_snp] + def_snps[:11]
 
-    path = list(ancestor_paths.get(clade, [clade]))
+    # Format primary display ID in FTDNA Macro-SNP format (e.g. 'C-Z5899', 'G-P20', 'R-Z93')
+    if display_id_override:
+        display_id = display_id_override
+    else:
+        display_id = _format_ydna_macro_snp(clade, clade_snps, preferred_snp=matched_snp)
+
+    raw_path = list(ancestor_paths.get(clade, [clade]))
+    path = [
+        display_id
+        if i == len(raw_path) - 1
+        else _format_ydna_macro_snp(anc, clade_snps)
+        for i, anc in enumerate(raw_path)
+    ]
     _macro, anchor = resolve_macro_haplogroup(clade, "Y-DNA")
     if anchor is None:
         anchor = get_haplogroup_by_id("A")
 
-    # Format primary display ID in FTDNA Macro-SNP format (e.g. 'C-Z5899', 'G-P20', 'R-Z93')
-    if display_id_override:
-        display_id = display_id_override
-    elif clade in BACKBONE_TRUNKS:
-        display_id = clade
-    elif matched_snp and clade and clade[0].isalpha():
-        display_id = f"{clade[0]}-{matched_snp}"
-    elif def_snps and clade and clade[0].isalpha():
-        display_id = f"{clade[0]}-{def_snps[0]}"
-    else:
-        display_id = clade
-
     return {
         "id": display_id,
-        "clade_name": clade,
+        "clade_name": display_id,
         "isogg_name": clade,
         "type": "Y-DNA",
         "matched_snp": matched_snp,
@@ -2171,7 +2199,7 @@ def search_deep_haplogroups(
                             matched_snp=disp_snp,
                             display_id_override=(
                                 f"{clade[0]}-{disp_snp}"
-                                if len(clade) > 4 and clade[0].isalpha()
+                                if clade not in BACKBONE_TRUNKS and clade and clade[0].isalpha()
                                 else clade
                             ),
                         ),

@@ -189,6 +189,7 @@ export interface DeepHaplogroupSearchResponse {
 
 export interface HaplogroupRecord {
   id: string;
+  ftdna_name?: string;
   type: "Y-DNA" | "mtDNA";
   origin_region: string;
   origin_coords: [number, number];
@@ -505,81 +506,6 @@ export async function uploadRawDna(
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Raw DNA upload failed (${res.status})`);
-  }
-  return res.json();
-}
-
-export interface YStrPredictionItem {
-  clade: string;
-  macro_clade?: string;
-  ytree_clade?: string;
-  upstream_lineage?: string[] | null;
-  probability_pct: number;
-  matched_markers: number;
-  avg_step_diff: number;
-  closest_kit_gd?: number;
-  hallmark_matches?: string;
-  migration_anchor: HaplogroupRecord | null;
-}
-
-export interface YStrPredictResponse {
-  markers_parsed: number;
-  corpus_kits_searched?: number;
-  macro_filter?: string | null;
-  subclades_evaluated?: number;
-  closest_kit_gd?: number;
-  low_confidence?: boolean;
-  confidence_note?: string | null;
-  top_predictions: YStrPredictionItem[];
-  disclaimer: string;
-}
-
-export interface YStrDiffMarker {
-  marker: string;
-  profile_a: number;
-  profile_b: number;
-  step_diff: number;
-}
-
-export interface YStrCompareResponse {
-  genetic_distance: number;
-  compared_markers: number;
-  panel_label: string;
-  relatedness_summary: string;
-  differing_markers: YStrDiffMarker[];
-}
-
-export async function predictYStrHaplogroup(
-  strInput: string,
-  macroFilter?: string | null
-): Promise<YStrPredictResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/dna/ystr/predict`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      str_input: strInput,
-      macro_filter: macroFilter || null,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Y-STR prediction failed (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function compareYStrProfiles(
-  profileA: string,
-  profileB: string
-): Promise<YStrCompareResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/dna/ystr/compare`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ profile_a: profileA, profile_b: profileB }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Y-STR comparison failed (${res.status})`);
   }
   return res.json();
 }
