@@ -236,6 +236,9 @@ def main() -> None:
         snps_in_path.add(raw_hg.split("-")[-1].split(">")[-1].strip().upper())
 
         macro_snp = normalize_to_macro_snp(macro, raw_hg, path_str)
+        # Skip un-subtyped basal R-M207 / R kits lacking R1a, R1b, or R2 confirmation
+        if macro == "R" and macro_snp in ("R", "R-M207"):
+            continue
         anchor_id = resolve_anchor_id(macro, snps_in_path)
 
         # Refine macro_group for R1a / R1b / R2 reporting

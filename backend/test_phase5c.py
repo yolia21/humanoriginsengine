@@ -26,10 +26,11 @@ def test_g1a1_grch37_grch38_and_rsid_only() -> None:
     y19 = res19["ydna"]
     assert y19 is not None
     assert y19["detected_build"] == "GRCh37", f"Expected GRCh37, got {y19['detected_build']}"
-    assert y19["terminal_haplogroup"] == "G1a1", f"Expected G1a1 on GRCh37, got {y19}"
+    assert y19["terminal_haplogroup"] == "G-P20", f"Expected G-P20 on GRCh37, got {y19}"
+    assert y19["isogg_name"] == "G1a1"
     assert y19["macro_haplogroup"] == "G1a1"
     assert y19["terminal_snp"] == "P20"
-    assert "G1a1" in y19["phylogenetic_path"]
+    assert "G-P20" in y19["phylogenetic_path"]
 
     # 1B. GRCh38 coordinates (shifted ~2.1 Mb from GRCh37; yhaplo previously failed as BT here!)
     g1a1_hg38 = "\n".join(
@@ -47,7 +48,8 @@ def test_g1a1_grch37_grch38_and_rsid_only() -> None:
     y38 = res38["ydna"]
     assert y38 is not None
     assert y38["detected_build"] == "GRCh38", f"Expected GRCh38, got {y38['detected_build']}"
-    assert y38["terminal_haplogroup"] == "G1a1", f"Expected G1a1 on GRCh38, got {y38}"
+    assert y38["terminal_haplogroup"] == "G-P20", f"Expected G-P20 on GRCh38, got {y38}"
+    assert y38["isogg_name"] == "G1a1"
     assert y38["macro_haplogroup"] == "G1a1"
 
     # 1C. rsID-only matching (non-standard / dummy positions 10, 20, 30)
@@ -65,7 +67,8 @@ def test_g1a1_grch37_grch38_and_rsid_only() -> None:
     y_rs = res_rs["ydna"]
     assert y_rs is not None
     assert y_rs["detected_build"] == "rsID-matched", f"Expected rsID-matched, got {y_rs['detected_build']}"
-    assert y_rs["terminal_haplogroup"] == "G1a1", f"Expected G1a1 via rsID, got {y_rs}"
+    assert y_rs["terminal_haplogroup"] == "G-P20", f"Expected G-P20 via rsID, got {y_rs}"
+    assert y_rs["isogg_name"] == "G1a1"
     assert y_rs["y_snps_matched"] == 4
     print("[PASS] 1. G1a1 Test passed on GRCh37, GRCh38, AND rsID-only (with missing intermediate M89).")
 
@@ -114,7 +117,8 @@ def test_noisy_snp_rejection() -> None:
     res = parse_raw_dna_stream(noisy_c1b, "noisy_c1b.txt", sex="male")
     ydna = res["ydna"]
     assert ydna is not None
-    assert ydna["terminal_haplogroup"] == "C1b", f"Expected C1b despite noisy J2 SNP, got {ydna}"
+    assert ydna["terminal_haplogroup"] == "C-F1370", f"Expected C-F1370 (C1b) despite noisy J2 SNP, got {ydna}"
+    assert ydna["isogg_name"] == "C1b"
     assert ydna["macro_haplogroup"] == "C1b"
     neg_names = {s["snp"] for s in ydna["negative_snps"]}
     assert "M304" in neg_names
@@ -140,7 +144,8 @@ def test_ancestrydna_5col_and_female_skip() -> None:
 
     res_male = parse_raw_dna_stream(ancestry_5col, "ancestry_male.txt", sex="male")
     assert res_male["ydna"] is not None
-    assert res_male["ydna"]["terminal_haplogroup"] == "G1a1"
+    assert res_male["ydna"]["terminal_haplogroup"] == "G-P20"
+    assert res_male["ydna"]["isogg_name"] == "G1a1"
     assert res_male["mtdna"]["terminal_haplogroup"] == "U5"
 
     res_female = parse_raw_dna_stream(ancestry_5col, "ancestry_female.txt", sex="female")

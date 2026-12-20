@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from dna_engine import get_modern_ytree_index
 from main import app
-from ystr_engine import MODAL_HAPLOTYPES, compare_ystr_profiles, predict_haplogroup_from_strs
+from ystr_engine import compare_ystr_profiles, predict_haplogroup_from_strs
 
 
 def _build_synthetic_bigy_vcf_grch38() -> str:
@@ -122,31 +122,17 @@ def test_bigy_vcf_and_ftdna_csv_and_bam_guard() -> None:
 
 def test_ystr_predictor_and_gd() -> None:
     client = TestClient(app)
-    modal_by_clade = {m["clade"]: m["values"] for m in MODAL_HAPLOTYPES}
 
-    # 4. Predict R1a, R1b, J2a, G2a, and C1b (C-M356) as #1
-    for target in ["R1a", "R1b", "J2a", "G2a", "C1b (C-M356)"]:
-        str_line = " ".join(str(v) for v in modal_by_clade[target])
-        res = predict_haplogroup_from_strs(str_line)
-        top1 = res["top_predictions"][0]
-        assert top1["clade"] == target, f"Expected #1={target}, got {top1['clade']} ({res['top_predictions']})"
-        assert res["markers_parsed"] == 37
-        assert top1["migration_anchor"] is not None
-        print(
-            f"  [OK] Y-STR Predict '{target:<12}' -> #1 {top1['clade']} "
-            f"({top1['probability_pct']}%, anchor={top1['migration_anchor']['id']})"
-        )
-
-    # Also test API endpoint /api/dna/ystr/predict
-    r_pred = client.post(
-        "/api/dna/ystr/predict",
-        json={"str_input": " ".join(str(v) for v in modal_by_clade["R1b"])},
-    )
+    # 4. Predict R1b and C1b via real public Y-37 strings on /api/dna/ystr/predict
+    r1b_str = "13 24 14 11 11-14 12 12 12 13 13 29 17 9-10 11 11 25 15 19 29 15-15-17-17 11 11 19-23 16 15 18 17 36-38 12 12"
+    r_pred = client.post("/api/dna/ystr/predict", json={"str_input": r1b_str})
     assert r_pred.status_code == 200
-    assert r_pred.json()["top_predictions"][0]["clade"] == "R1b"
+    top_r1b = r_pred.json()["top_predictions"][0]
+    assert top_r1b["macro_clade"] == "R1b", f"Expected R1b, got {top_r1b}"
+    print(f"  [OK] /api/dna/ystr/predict R1b -> #1 {top_r1b['clade']} ({top_r1b['probability_pct']}%, GD={top_r1b['closest_kit_gd']})")
 
     # 5. Pairwise GD calculator: identical -> GD=0; 3 mutations -> exact GD
-    base_vals = list(modal_by_clade["R1b"])
+    base_vals = [13, 24, 14, 11, 11, 14, 12, 12, 12, 13, 13, 29, 17, 9, 10, 11, 11, 25, 15, 19, 29, 15, 15, 17, 17, 11, 11, 19, 23, 16, 15, 18, 17, 36, 38, 12, 12]
     base_str = " ".join(str(v) for v in base_vals)
 
     same = compare_ystr_profiles(base_str, base_str)

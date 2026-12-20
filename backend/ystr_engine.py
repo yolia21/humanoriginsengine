@@ -63,8 +63,22 @@ FTDNA_Y67_EXTRA_SLOTS: list[list[str]] = [
     ["DYS640"], ["DYS492"], ["DYS565"],
 ]
 
-FTDNA_FULL_ORDER: list[str] = FTDNA_Y37_ORDER + FTDNA_Y67_EXTRA
-FTDNA_FULL_SLOTS: list[list[str]] = FTDNA_Y37_TOKEN_SLOTS + FTDNA_Y67_EXTRA_SLOTS
+FTDNA_Y111_EXTRA: list[str] = [
+    "DYS710", "DYS485", "DYS632", "DYS495", "DYS540", "DYS714", "DYS716",
+    "DYS717", "DYS505", "DYS556", "DYS549", "DYS589", "DYS522", "DYS494",
+    "DYS533", "DYS636", "DYS575", "DYS638", "DYS462", "DYS452", "DYS445",
+    "Y-GATA-A10", "DYS463", "DYS441", "Y-GGAAT-1B07", "DYS525", "DYS712",
+    "DYS593", "DYS650", "DYS532", "DYS715", "DYS504", "DYS513", "DYS561",
+    "DYS552", "DYS726", "DYS635", "DYS587", "DYS643", "DYS497", "DYS510",
+    "DYS434", "DYS461", "DYS435",
+]
+
+FTDNA_Y111_EXTRA_SLOTS: list[list[str]] = [[m] for m in FTDNA_Y111_EXTRA]
+
+FTDNA_FULL_ORDER: list[str] = FTDNA_Y37_ORDER + FTDNA_Y67_EXTRA + FTDNA_Y111_EXTRA
+FTDNA_FULL_SLOTS: list[list[str]] = (
+    FTDNA_Y37_TOKEN_SLOTS + FTDNA_Y67_EXTRA_SLOTS + FTDNA_Y111_EXTRA_SLOTS
+)
 
 SCORING_MARKERS: list[str] = [
     m if m != "DYS389II" else "DYS389B" for m in FTDNA_Y37_ORDER
@@ -380,16 +394,16 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     w_dist = weighted_num / weighted_den  # (N,)
     w_dist = np.where(overlap_counts >= min_overlap, w_dist, 999.0)
 
-    # Select top-K nearest real kits in O(N) via argpartition
-    k_neighbors = min(35, mat.shape[0])
-    top_idx = np.argpartition(w_dist, k_neighbors)[:k_neighbors]
+    # Select top-K nearest real kits in O(N) via argpartition to gather all competitive clades
+    k_pool = min(200, mat.shape[0])
+    top_idx = np.argpartition(w_dist, k_pool)[:k_pool]
     top_idx = top_idx[np.argsort(w_dist[top_idx])]
 
     best_w_dist = float(w_dist[top_idx[0]])
     if best_w_dist >= 900.0:
         raise ValueError("Unable to match Y-STR markers against the reference corpus.")
 
-    # Compute exact FTDNA-style GD & avg step diff for the top-K real neighbors
+    # Compute exact FTDNA-style GD & avg step diff for candidate real kits
     top_overlap = overlap[top_idx]  # (K, 37)
     top_abs = abs_diff[top_idx]  # (K, 37)
     top_gd_mat = np.where(MULTICOPY_MASK & (top_abs > 0), 1, top_abs)
@@ -397,22 +411,14 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     top_matched = top_overlap.sum(axis=1)
     top_avg_steps = top_abs.sum(axis=1) / np.maximum(top_matched, 1)
 
-    # Distance-weighted voting: sharp exponential kernel tau=0.14 ensures closest real kits dominate
-    # (so even an n=1 or n=2 clade wins cleanly when its real kit is closest!)
-    best_avg_step_overall = float(top_avg_steps[0])
-    best_gd_overall = int(top_gds[0])
-    low_confidence = best_avg_step_overall > 0.50 or best_gd_overall > max(10, int(0.50 * int(top_matched[0])))
-
-    tau = 0.14 if not low_confidence else 0.14 + (best_avg_step_overall - 0.45) * 0.65
-
-    clade_votes: dict[str, float] = defaultdict(float)
-    clade_meta: dict[str, dict[str, Any]] = {}
-
+    # Per-Clade Minimum-Distance Scoring (ZERO Class-Size Voting Bias):
+    # Each clade is represented strictly by its single closest real kit (minimum weighted distance),
+    # so a 500-kit European clade at GD 20 can NEVER outvote a 1-kit rare clade at GD 16.
+    clade_best: dict[str, dict[str, Any]] = {}
     for rank_i, kit_idx in enumerate(top_idx):
         d = float(w_dist[kit_idx])
         if d >= 900.0:
             continue
-        vote = math.exp(max(-40.0, -(d - best_w_dist) / tau))
         c_label = clades[int(clade_ids[kit_idx])]
         m_label = macros[int(macro_ids[kit_idx])]
         a_label = anchors[int(anchor_ids[kit_idx])]
@@ -420,9 +426,9 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
         matched_val = int(top_matched[rank_i])
         avg_step_val = float(top_avg_steps[rank_i])
 
-        clade_votes[c_label] += vote
-        if c_label not in clade_meta or gd_val < clade_meta[c_label]["closest_kit_gd"]:
-            clade_meta[c_label] = {
+        prev = clade_best.get(c_label)
+        if prev is None or (d, gd_val) < (prev["best_w_dist"], prev["closest_kit_gd"]):
+            clade_best[c_label] = {
                 "clade": c_label,
                 "macro_clade": m_label,
                 "anchor_id": a_label,
@@ -432,18 +438,39 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
                 "best_w_dist": d,
             }
 
-    total_votes = sum(clade_votes.values()) or 1.0
-    ranked_clades = sorted(
-        clade_votes.items(),
-        key=lambda kv: (-kv[1], clade_meta[kv[0]]["closest_kit_gd"], clade_meta[kv[0]]["avg_step_diff"]),
-    )[:3]
+    # Rank clades by normalized mutation-rate-weighted distance (scale-invariant across Y-12/Y-25/Y-37)
+    # and normalized GD rate, guaranteeing zero class-size voting bias!
+    ranked_all = sorted(
+        clade_best.values(),
+        key=lambda meta: (
+            meta["best_w_dist"],
+            meta["closest_kit_gd"] / max(meta["matched_markers"], 1),
+            meta["closest_kit_gd"],
+        ),
+    )
+
+    winner = ranked_all[0]
+    global_closest_gd = winner["closest_kit_gd"]
+    best_avg_step_overall = winner["avg_step_diff"]
+    low_confidence = best_avg_step_overall > 0.50 or global_closest_gd > max(
+        10, int(0.50 * winner["matched_markers"])
+    )
+
+    # Calibrated per-clade softmax over the top 15 distinct clades (temperature dampened when OOD)
+    softmax_pool = ranked_all[:15]
+    tau = 0.08 if not low_confidence else 0.14 + (best_avg_step_overall - 0.45) * 0.60
+    min_score_d = min(m["best_w_dist"] for m in softmax_pool)
+    raw_weights = [
+        math.exp(max(-40.0, -(m["best_w_dist"] - min_score_d) / tau))
+        for m in softmax_pool
+    ]
+    total_w = sum(raw_weights) or 1.0
 
     predictions: list[dict[str, Any]] = []
-    for idx_rank, (c_label, v_sum) in enumerate(ranked_clades):
-        meta = clade_meta[c_label]
-        prob_pct = (v_sum / total_votes) * 100.0
+    for idx_rank, (meta, rw) in enumerate(zip(softmax_pool[:3], raw_weights[:3])):
+        prob_pct = (rw / total_w) * 100.0
         if low_confidence and idx_rank == 0:
-            max_cap = max(35.0, 82.0 - max(0.0, best_avg_step_overall - 0.50) * 85.0)
+            max_cap = max(30.0, 72.0 - max(0.0, best_avg_step_overall - 0.50) * 65.0)
             prob_pct = min(prob_pct, max_cap)
 
         anchor = get_haplogroup_by_id(meta["anchor_id"])
@@ -452,10 +479,10 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
 
         predictions.append(
             {
-                "clade": c_label,
+                "clade": meta["clade"],
                 "macro_clade": meta["macro_clade"],
-                "ytree_clade": c_label,
-                "upstream_lineage": UPSTREAM_LINEAGE_HINTS.get(c_label),
+                "ytree_clade": meta["clade"],
+                "upstream_lineage": UPSTREAM_LINEAGE_HINTS.get(meta["clade"]),
                 "probability_pct": round(prob_pct, 1),
                 "matched_markers": meta["matched_markers"],
                 "avg_step_diff": meta["avg_step_diff"],
@@ -465,7 +492,7 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
         )
 
     confidence_note = (
-        f"Low confidence (closest kit GD = {best_gd_overall}, avg Δ = {best_avg_step_overall:.2f}): "
+        f"Low confidence (closest kit GD = {global_closest_gd}, avg Δ = {best_avg_step_overall:.2f}): "
         "this haplotype's exact subclade may be rare or unrepresented in the 19,055-kit corpus. "
         "SNP testing (Big Y or raw DNA) is recommended."
         if low_confidence
@@ -475,12 +502,13 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     return {
         "markers_parsed": physical_count,
         "corpus_kits_searched": idx["total_kits"],
+        "closest_kit_gd": global_closest_gd,
         "low_confidence": low_confidence,
         "confidence_note": confidence_note,
         "top_predictions": predictions,
         "disclaimer": (
-            f"Direct k-NN Genetic Distance matching across {idx['total_kits']:,} SNP-confirmed public FTDNA haplotypes; "
-            "SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
+            f"Per-clade minimum Genetic Distance matching across {idx['total_kits']:,} SNP-confirmed public FTDNA haplotypes "
+            "(zero class-size bias); SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
         ),
     }
 
