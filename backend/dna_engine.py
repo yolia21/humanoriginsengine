@@ -39,6 +39,14 @@ MODERN_G25_TXT = DNA_DIR / "Global25_PCA_modern_pop_averages_scaled.txt"
 ANCIENT_G25_TXT = DNA_DIR / "Global25_PCA_pop_averages_scaled.txt"
 ANCIENT_ORIGINS_G25_TXT = DNA_DIR / "ancient_origins_g25.txt"
 G25_HG_FARMER_JSON = DNA_DIR / "g25_hg_farmer.json"
+G25_BRONZE_AGE_JSON = DNA_DIR / "g25_bronze_age.json"
+G25_IRON_AGE_JSON = DNA_DIR / "g25_iron_age.json"
+
+PERIODICAL_ERA_FILES: dict[str, tuple[Path, str]] = {
+    "neolithic": (G25_HG_FARMER_JSON, "Neolithic (HG & Farmer)"),
+    "bronze_age": (G25_BRONZE_AGE_JSON, "Bronze Age"),
+    "iron_age": (G25_IRON_AGE_JSON, "Iron Age"),
+}
 
 YTREE_MODERN_GZ = DNA_DIR / "ytree_modern.json.gz"
 
@@ -49,7 +57,7 @@ RSRS_FASTA = DNA_DIR / "RSRS.fasta"
 
 _YHAPLO_LOCK = threading.Lock()
 _G25_CACHE: dict[str, Any] | None = None
-_ANCIENT_ORIGINS_CACHE: dict[str, Any] | None = None
+_ANCIENT_ORIGINS_CACHE: dict[str, dict[str, Any]] = {}
 _PHYLOTREE_CACHE: dict[str, Any] | None = None
 _YTREE_CACHE: dict[str, Any] | None = None
 
@@ -367,24 +375,29 @@ def _project_onto_simplex(v: np.ndarray) -> np.ndarray:
     return np.maximum(v - theta, 0.0)
 
 
-def get_ancient_origins_index() -> dict[str, Any]:
-    """Load and cache the 34-row Hunter-Gatherer & Farmer G25 reference matrix from g25_hg_farmer.json."""
-    global _ANCIENT_ORIGINS_CACHE
-    if _ANCIENT_ORIGINS_CACHE is not None:
-        return _ANCIENT_ORIGINS_CACHE
+def get_ancient_origins_index(era: str = "neolithic") -> dict[str, Any]:
+    """Load and cache a periodical G25 reference matrix ('neolithic', 'bronze_age', or 'iron_age')."""
+    norm_era = (era or "neolithic").strip().lower()
+    if norm_era not in PERIODICAL_ERA_FILES:
+        raise ValueError(
+            f"Invalid admixture era '{era}'. Expected 'neolithic', 'bronze_age', or 'iron_age'."
+        )
+    if norm_era in _ANCIENT_ORIGINS_CACHE:
+        return _ANCIENT_ORIGINS_CACHE[norm_era]
 
+    json_path, era_label = PERIODICAL_ERA_FILES[norm_era]
     labels: list[str] = []
     group_keys: list[str] = []
     vectors: list[list[float]] = []
     group_meta: dict[str, dict[str, Any]] = {}
 
-    if G25_HG_FARMER_JSON.exists():
-        payload = json.loads(G25_HG_FARMER_JSON.read_text(encoding="utf-8"))
+    if json_path.exists():
+        payload = json.loads(json_path.read_text(encoding="utf-8"))
         for entry in payload.get("entries", []):
             vec = entry.get("coords")
             if not isinstance(vec, list) or len(vec) != 25:
                 continue
-            label = str(entry.get("id", "")).strip()
+            label = str(entry.get("id") or entry.get("label") or "").strip()
             gkey = str(entry.get("group_key") or label.split(":")[0]).strip()
             if not label or not gkey:
                 continue
@@ -394,12 +407,12 @@ def get_ancient_origins_index() -> dict[str, Any]:
             if gkey not in group_meta:
                 group_meta[gkey] = {
                     "group": entry.get("group") or gkey.replace("_", " "),
-                    "category": entry.get("category") or "Hunter-Gatherer",
+                    "category": entry.get("category") or era_label,
                     "lat": float(entry.get("lat", 0.0)),
                     "lon": float(entry.get("lon", 0.0)),
                     "color": entry.get("color") or "#d8b56c",
                 }
-    elif ANCIENT_ORIGINS_G25_TXT.exists():
+    elif norm_era == "neolithic" and ANCIENT_ORIGINS_G25_TXT.exists():
         with ANCIENT_ORIGINS_G25_TXT.open("r", encoding="utf-8", newline="") as f:
             for row in csv.reader(f):
                 if len(row) != 26:
@@ -435,7 +448,9 @@ def get_ancient_origins_index() -> dict[str, Any]:
     if lipschitz <= 0:
         lipschitz = 1.0
 
-    _ANCIENT_ORIGINS_CACHE = {
+    cached = {
+        "era": norm_era,
+        "era_label": era_label,
         "labels": labels,
         "group_keys": group_keys,
         "group_meta": group_meta,
@@ -443,10 +458,14 @@ def get_ancient_origins_index() -> dict[str, Any]:
         "gram": gram,
         "step_size": 1.0 / lipschitz,
     }
-    return _ANCIENT_ORIGINS_CACHE
+    _ANCIENT_ORIGINS_CACHE[norm_era] = cached
+    return cached
 
 
-def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str, Any]:
+def compute_ancient_origins(
+    coords: str | list[float] | np.ndarray,
+    era: str = "neolithic",
+) -> dict[str, Any]:
     """Solve simplex-constrained least-squares admixture (NNLS on the probability simplex):
     minimize ||A @ w - target||_2^2 subject to w >= 0, sum(w) == 1.
     """
@@ -455,7 +474,7 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
         if isinstance(coords, np.ndarray)
         else parse_g25_vector(coords)
     )
-    ao = get_ancient_origins_index()
+    ao = get_ancient_origins_index(era)
     A: np.ndarray = ao["A"]
     gram: np.ndarray = ao["gram"]
     step: float = ao["step_size"]
@@ -464,7 +483,13 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
 
     k = A.shape[1]
     if k == 0:
-        return {"fit_distance": 0.0, "components": [], "category_totals": {}}
+        return {
+            "era": ao["era"],
+            "era_label": ao["era_label"],
+            "fit_distance": 0.0,
+            "components": [],
+            "category_totals": {},
+        }
 
     b = A.T @ target
     w = np.full(k, 1.0 / k, dtype=np.float64)
@@ -545,6 +570,8 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
         )
 
     return {
+        "era": ao["era"],
+        "era_label": ao["era_label"],
         "fit_distance": round(fit_distance, 4),
         "components": rounded_items,
         "category_totals": dict(cat_totals),
@@ -555,6 +582,7 @@ def compute_g25_distances(
     raw_input: str | list[float],
     top_n: int = 10,
     era_filter: str = "all",
+    admixture_era: str = "neolithic",
 ) -> dict[str, Any]:
     norm_filter = (era_filter or "all").strip().lower()
     if norm_filter not in ("all", "modern", "ancient"):
@@ -563,7 +591,7 @@ def compute_g25_distances(
         )
 
     target_vec = parse_g25_vector(raw_input)
-    ancient_origins = compute_ancient_origins(target_vec)
+    ancient_origins = compute_ancient_origins(target_vec, era=admixture_era)
     idx = get_g25_index()
 
     populations: list[dict[str, Any]] = idx[norm_filter]

@@ -208,6 +208,7 @@ export interface HaplogroupsResponse {
 }
 
 export type G25EraFilter = "all" | "modern" | "ancient";
+export type AdmixtureEra = "neolithic" | "bronze_age" | "iron_age";
 export type BiologicalSex = "male" | "female";
 
 export interface G25Preset {
@@ -249,6 +250,8 @@ export interface AncientOriginComponent {
 }
 
 export interface AncientOriginsResult {
+  era?: AdmixtureEra | string;
+  era_label?: string;
   fit_distance: number;
   components: AncientOriginComponent[];
   category_totals?: Record<string, number>;
@@ -490,12 +493,13 @@ export async function fetchG25Presets(): Promise<G25PresetsResponse> {
 export async function computeG25Distance(
   coordinates: string | number[],
   filter: G25EraFilter = "all",
-  topN = 30
+  topN = 30,
+  era: AdmixtureEra = "neolithic"
 ): Promise<G25DistanceResponse> {
   const res = await fetch(`${API_BASE_URL}/api/dna/g25`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ coordinates, filter, top_n: topN }),
+    body: JSON.stringify({ coordinates, filter, top_n: topN, era }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

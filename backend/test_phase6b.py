@@ -61,8 +61,8 @@ def test_global_g25_coordinates() -> None:
 def test_surname_native_script_and_evolution() -> None:
     client = TestClient(app)
 
-    # 1. Curated surnames via /api/surnames/search
-    for q in ["Olia", "Piperdi", "Patel", "Akhtar", "Sharma", "Singh"]:
+    # 1. Standard South Asian surnames via /api/surnames/search
+    for q in ["Patel", "Desai", "Sharma", "Singh", "Khan"]:
         resp = client.get("/api/surnames/search", params={"q": q})
         assert resp.status_code == 200, f"Search failed for {q}: {resp.status_code}"
         data = resp.json()

@@ -32,6 +32,7 @@ import {
   fetchHaplogroups,
   searchDeepHaplogroups,
   uploadRawDna,
+  type AdmixtureEra,
   type AncientOriginsResult,
   type BiologicalSex,
   type DeepHaplogroupMatch,
@@ -157,6 +158,12 @@ export default function DnaPanel({
   const [g25Error, setG25Error] = useState<string | null>(null);
   const [targetPc, setTargetPc] = useState<{ pc1: number; pc2: number } | null>(
     null
+  );
+  const [admixtureEra, setAdmixtureEra] = useState<AdmixtureEra>("neolithic");
+  const [isSwitchingEra, setIsSwitchingEra] = useState(false);
+  const lastCoordsRef = useRef<string | number[] | null>(null);
+  const eraCacheRef = useRef<Partial<Record<AdmixtureEra, AncientOriginsResult>>>(
+    {}
   );
 
   // Custom G25 Calculator (100% Client-Side Vahaduo Mode)
@@ -296,19 +303,37 @@ export default function DnaPanel({
   const handleRunG25 = async (
     coords: string | number[],
     presetLabel?: string | null,
-    filterOverride?: G25EraFilter
+    filterOverride?: G25EraFilter,
+    eraOverride?: AdmixtureEra
   ) => {
     const targetFilter = filterOverride ?? g25EraFilter;
+    const targetEra = eraOverride ?? admixtureEra;
+    const coordsKey = typeof coords === "string" ? coords.trim() : coords.join(",");
+    const prevKey =
+      lastCoordsRef.current === null
+        ? null
+        : typeof lastCoordsRef.current === "string"
+        ? lastCoordsRef.current.trim()
+        : lastCoordsRef.current.join(",");
+    if (coordsKey !== prevKey) {
+      eraCacheRef.current = {};
+      lastCoordsRef.current = coords;
+    }
+
     setIsComputingG25(true);
     setG25Error(null);
     if (presetLabel !== undefined) {
       setActivePresetLabel(presetLabel);
     }
     try {
-      const res = await computeG25Distance(coords, targetFilter);
+      const res = await computeG25Distance(coords, targetFilter, 30, targetEra);
       onSetG25Matches(res.matches);
       setG25ActiveRefs(res.total_references);
-      setAncientOrigins(res.ancient_origins ?? null);
+      const ao = res.ancient_origins ?? null;
+      if (ao) {
+        eraCacheRef.current[targetEra] = ao;
+      }
+      setAncientOrigins(ao);
       if (
         typeof res.target_pc1 === "number" &&
         typeof res.target_pc2 === "number"
@@ -321,6 +346,38 @@ export default function DnaPanel({
       setG25Error((err as Error).message || "Failed to compute G25 distance.");
     } finally {
       setIsComputingG25(false);
+    }
+  };
+
+  const handleSelectAdmixtureEra = async (nextEra: AdmixtureEra) => {
+    setAdmixtureEra(nextEra);
+    const cached = eraCacheRef.current[nextEra];
+    if (cached) {
+      setAncientOrigins(cached);
+      return;
+    }
+    const activeCoords = lastCoordsRef.current ?? (g25Input.trim() || null);
+    if (!activeCoords) return;
+    setIsSwitchingEra(true);
+    setG25Error(null);
+    try {
+      const res = await computeG25Distance(
+        activeCoords,
+        g25EraFilter,
+        30,
+        nextEra
+      );
+      const ao = res.ancient_origins ?? null;
+      if (ao) {
+        eraCacheRef.current[nextEra] = ao;
+        setAncientOrigins(ao);
+      }
+    } catch (err) {
+      setG25Error(
+        (err as Error).message || `Failed to run ${nextEra} admixture model.`
+      );
+    } finally {
+      setIsSwitchingEra(false);
     }
   };
 
@@ -1543,16 +1600,53 @@ export default function DnaPanel({
             />
           )}
 
-          {/* Hunter-Gatherer & Farmer Ancient Admixture Breakdown (NNLS) */}
+          {/* Periodical Ancient Admixture Breakdown (Neolithic / Bronze Age / Iron Age) */}
           {ancientOrigins && ancientOrigins.components.length > 0 && (
             <div className="rounded-xl border border-[#d8b56c]/35 bg-[#d8b56c]/[0.06] p-3 space-y-2.5">
+              {/* 3-Way Periodical Era Pill Toggle */}
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-black/35 p-0.5">
+                {(
+                  [
+                    { id: "neolithic", label: "Neolithic" },
+                    { id: "bronze_age", label: "Bronze Age" },
+                    { id: "iron_age", label: "Iron Age" },
+                  ] as const
+                ).map((tab) => {
+                  const active = admixtureEra === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      disabled={isSwitchingEra}
+                      onClick={() => handleSelectAdmixtureEra(tab.id)}
+                      className={`rounded-md py-1 font-mono text-[9.5px] uppercase tracking-wider transition ${
+                        active
+                          ? "bg-[#d8b56c]/25 font-semibold text-[#fff4d6] ring-1 ring-[#d8b56c]/50"
+                          : "text-[#9c9789] hover:text-white"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#f2d699]">
-                    Hunter-Gatherer &amp; Farmer
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f2d699]">
+                    <span>
+                      {admixtureEra === "neolithic"
+                        ? "Neolithic (HG & Farmer)"
+                        : admixtureEra === "bronze_age"
+                        ? "Bronze Age Ancestry"
+                        : "Iron Age Ancestry"}
+                    </span>
+                    {isSwitchingEra && (
+                      <Loader2 className="h-3 w-3 animate-spin text-[#f2d699]" />
+                    )}
                   </div>
                   <div className="text-[10px] text-[#9c9789]">
-                    Simplex NNLS Ancient Admixture Breakdown
+                    Simplex NNLS Periodical Admixture Model
                   </div>
                 </div>
                 {(() => {

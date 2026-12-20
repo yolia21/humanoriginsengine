@@ -67,6 +67,7 @@ class G25Request(BaseModel):
     coordinates: str | list[float]
     filter: str = "all"
     top_n: int = 10
+    era: str = "neolithic"
 
 
 class AnalyzeRequest(BaseModel):
@@ -572,6 +573,7 @@ def run_g25_distance(payload: G25Request) -> dict[str, Any]:
             payload.coordinates,
             top_n=min(max(payload.top_n, 1), 50),
             era_filter=payload.filter,
+            admixture_era=payload.era,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
