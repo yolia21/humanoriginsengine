@@ -1245,8 +1245,10 @@ export default function DnaPanel({
                         </div>
                         <div className="mt-1 flex items-center justify-between font-mono text-[9.5px] text-[#9c9789]">
                           <span>
-                            {pred.matched_markers} matched · avg Δ{" "}
-                            {pred.avg_step_diff}
+                            {pred.closest_kit_gd !== undefined
+                              ? `GD ${pred.closest_kit_gd} / ${pred.matched_markers}`
+                              : `${pred.matched_markers} matched`}{" "}
+                            · avg Δ {pred.avg_step_diff}
                           </span>
                           {pred.migration_anchor && (
                             <span className="text-[#e879f9]">
@@ -1617,6 +1619,13 @@ export default function DnaPanel({
                             +{uploadResult.ydna.terminal_snp}
                           </button>
                         )}
+                        {uploadResult.ydna.isogg_name &&
+                          uploadResult.ydna.isogg_name !==
+                            uploadResult.ydna.terminal_haplogroup && (
+                            <span className="rounded border border-white/12 bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-[#c5c0b4]">
+                              ISOGG: {uploadResult.ydna.isogg_name}
+                            </span>
+                          )}
                         {uploadResult.ydna.macro_haplogroup && (
                           <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#e6e2d8]">
                             Macro: {uploadResult.ydna.macro_haplogroup}

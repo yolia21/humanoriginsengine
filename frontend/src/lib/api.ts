@@ -171,6 +171,7 @@ export interface HaplogroupWaypoint {
 export interface DeepHaplogroupMatch {
   id: string;
   clade_name: string;
+  isogg_name?: string;
   type: "Y-DNA" | "mtDNA";
   matched_snp: string | null;
   parent_clade: string | null;
@@ -275,6 +276,7 @@ export interface YdnaCallResult {
   terminal_haplogroup: string | null;
   terminal_snp: string | null;
   ycc_clade?: string | null;
+  isogg_name?: string | null;
   hg_snp: string | null;
   macro_haplogroup: string | null;
   haplogroup_record: HaplogroupRecord | null;
@@ -515,12 +517,14 @@ export interface YStrPredictionItem {
   probability_pct: number;
   matched_markers: number;
   avg_step_diff: number;
+  closest_kit_gd?: number;
   hallmark_matches?: string;
   migration_anchor: HaplogroupRecord | null;
 }
 
 export interface YStrPredictResponse {
   markers_parsed: number;
+  corpus_kits_searched?: number;
   subclades_evaluated?: number;
   low_confidence?: boolean;
   confidence_note?: string | null;

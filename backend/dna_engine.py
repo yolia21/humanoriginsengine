@@ -1162,10 +1162,10 @@ def _polarize_allele(observed: str, anc: str, der: str) -> str:
 
 
 def _format_terminal_clade_name(ycc_clade: str, terminal_snp: str | None) -> str:
-    """Format short classic YCC clades directly (e.g., 'G1a1', 'C1b', 'R1b1a2')
-    and deep modern subclades in canonical CladeFinder `<Trunk>-<SNP>` form (e.g., 'C-Z5899').
+    """Standardize Y-DNA display names to FTDNA Macro-SNP format (e.g., 'C-Z5899', 'G-P20',
+    'G-M285', 'R-Z93', 'J-P58', 'D-M174'), preserving basal trunks (A0-T, BT, CT, CF, F, etc.).
     """
-    if ycc_clade in BACKBONE_TRUNKS or len(ycc_clade) <= 6 or not terminal_snp:
+    if ycc_clade in BACKBONE_TRUNKS or not terminal_snp or not ycc_clade:
         return ycc_clade
     trunk = ycc_clade[0]
     return f"{trunk}-{terminal_snp}"
@@ -1593,6 +1593,7 @@ def call_ydna_modern(
         "terminal_haplogroup": terminal_display,
         "terminal_snp": terminal_snp,
         "ycc_clade": best_clade,
+        "isogg_name": best_clade,
         "hg_snp": hg_snp_label,
         "macro_haplogroup": macro_id,
         "haplogroup_record": macro_record,
@@ -2005,17 +2006,22 @@ def _serialize_ydna_clade(
     if anchor is None:
         anchor = get_haplogroup_by_id("A")
 
-    # Format clean display ID (e.g. "C-Z5899" when matched via Macro-SNP or SNP on deep clade)
+    # Format primary display ID in FTDNA Macro-SNP format (e.g. 'C-Z5899', 'G-P20', 'R-Z93')
     if display_id_override:
         display_id = display_id_override
-    elif matched_snp and len(clade) > 5 and clade[0].isalpha():
+    elif clade in BACKBONE_TRUNKS:
+        display_id = clade
+    elif matched_snp and clade and clade[0].isalpha():
         display_id = f"{clade[0]}-{matched_snp}"
+    elif def_snps and clade and clade[0].isalpha():
+        display_id = f"{clade[0]}-{def_snps[0]}"
     else:
         display_id = clade
 
     return {
         "id": display_id,
         "clade_name": clade,
+        "isogg_name": clade,
         "type": "Y-DNA",
         "matched_snp": matched_snp,
         "parent_clade": parent_clade,
@@ -2126,7 +2132,7 @@ def search_deep_haplogroups(
                         matched_snp=disp_snp,
                         display_id_override=(
                             f"{clade[0]}-{disp_snp}"
-                            if len(clade) > 4 and clade[0].isalpha()
+                            if clade not in BACKBONE_TRUNKS and clade and clade[0].isalpha()
                             else clade
                         ),
                     ),
