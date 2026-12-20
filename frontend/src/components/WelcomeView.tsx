@@ -269,6 +269,20 @@ export default function WelcomeView({ onOpenTool }: WelcomeViewProps) {
             ))}
           </div>
         </section>
+
+        {/* Minimal Footer */}
+        <footer className="flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 pb-2 text-center text-xs text-[#8a94a6] sm:flex-row sm:text-left">
+          <span>&copy; 2026 Kladia. All rights reserved.</span>
+          <span>
+            Issues, bug reports, or feature requests? Contact{" "}
+            <a
+              href="mailto:yusufgenealogy@gmail.com"
+              className="text-teal-300 underline decoration-teal-400/40 underline-offset-2 transition hover:text-teal-200 hover:decoration-teal-300"
+            >
+              yusufgenealogy@gmail.com
+            </a>
+          </span>
+        </footer>
       </div>
     </div>
   );

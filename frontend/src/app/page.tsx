@@ -54,7 +54,7 @@ const NAV_ITEMS: {
 }[] = [
   {
     id: "welcome",
-    label: "About",
+    label: "Home",
     subtitle: "Welcome to Kladia — Deep Origins & Lineage",
     icon: Home,
     accent: "teal",
