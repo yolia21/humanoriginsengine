@@ -1,4 +1,8 @@
-"""Subclade-Level Bayesian Y-STR Haplogroup Predictor & FTDNA Pairwise GD Engine (Phase 6E)."""
+"""Empirical Naive Bayes (Whit Athey-Style) Y-STR Haplogroup Predictor & Pairwise GD Engine.
+
+Trained on 19,055 real SNP-confirmed public FTDNA haplotypes (data/dna/ystr_subclades.json)
+covering all major Y-DNA macro-branches A through T.
+"""
 from __future__ import annotations
 
 import json
@@ -14,18 +18,30 @@ YSTR_SUBCLADES_PATH = ROOT_DIR / "data" / "dna" / "ystr_subclades.json"
 
 # Standard FTDNA Y-37 / Y-67 panel order
 FTDNA_Y37_ORDER: list[str] = [
-    # Y-12 (1..12)
     "DYS393", "DYS390", "DYS19", "DYS391", "DYS385a", "DYS385b",
     "DYS426", "DYS388", "DYS439", "DYS389I", "DYS392", "DYS389II",
-    # Y-25 (13..25)
     "DYS458", "DYS459a", "DYS459b", "DYS455", "DYS454", "DYS447",
     "DYS437", "DYS448", "DYS449", "DYS464a", "DYS464b", "DYS464c", "DYS464d",
-    # Y-37 (26..37)
     "DYS460", "Y-GATA-H4", "YCAIIa", "YCAIIb", "DYS456", "DYS607",
     "DYS576", "DYS570", "CDYa", "CDYb", "DYS442", "DYS438",
 ]
 
-# Extended Y-67 markers (38..67) for pairwise GD comparison
+# Positional FTDNA token slots (ensures multi-copy hyphenated tokens like 8-8-8 never shift later markers)
+FTDNA_Y37_TOKEN_SLOTS: list[list[str]] = [
+    ["DYS393"], ["DYS390"], ["DYS19"], ["DYS391"],
+    ["DYS385a", "DYS385b"],
+    ["DYS426"], ["DYS388"], ["DYS439"], ["DYS389I"], ["DYS392"], ["DYS389II"],
+    ["DYS458"],
+    ["DYS459a", "DYS459b"],
+    ["DYS455"], ["DYS454"], ["DYS447"], ["DYS437"], ["DYS448"], ["DYS449"],
+    ["DYS464a", "DYS464b", "DYS464c", "DYS464d"],
+    ["DYS460"], ["Y-GATA-H4"],
+    ["YCAIIa", "YCAIIb"],
+    ["DYS456"], ["DYS607"], ["DYS576"], ["DYS570"],
+    ["CDYa", "CDYb"],
+    ["DYS442"], ["DYS438"],
+]
+
 FTDNA_Y67_EXTRA: list[str] = [
     "DYS531", "DYS578", "DYF395S1a", "DYF395S1b", "DYS590", "DYS537",
     "DYS641", "DYS472", "DYF406S1", "DYS511", "DYS425", "DYS413a", "DYS413b",
@@ -34,19 +50,25 @@ FTDNA_Y67_EXTRA: list[str] = [
     "DYS640", "DYS492", "DYS565",
 ]
 
-FTDNA_FULL_ORDER: list[str] = FTDNA_Y37_ORDER + FTDNA_Y67_EXTRA
+FTDNA_Y67_EXTRA_SLOTS: list[list[str]] = [
+    ["DYS531"], ["DYS578"], ["DYF395S1a", "DYF395S1b"], ["DYS590"], ["DYS537"],
+    ["DYS641"], ["DYS472"], ["DYF406S1"], ["DYS511"], ["DYS425"], ["DYS413a", "DYS413b"],
+    ["DYS557"], ["DYS594"], ["DYS436"], ["DYS490"], ["DYS534"], ["DYS450"], ["DYS444"],
+    ["DYS481"], ["DYS520"], ["DYS446"], ["DYS617"], ["DYS568"], ["DYS487"], ["DYS572"],
+    ["DYS640"], ["DYS492"], ["DYS565"],
+]
 
-# Independent Bayesian scoring markers: uses DYS389B (DYS389II - DYS389I) instead of DYS389II
+FTDNA_FULL_ORDER: list[str] = FTDNA_Y37_ORDER + FTDNA_Y67_EXTRA
+FTDNA_FULL_SLOTS: list[list[str]] = FTDNA_Y37_TOKEN_SLOTS + FTDNA_Y67_EXTRA_SLOTS
+
 SCORING_MARKERS: list[str] = [
     m if m != "DYS389II" else "DYS389B" for m in FTDNA_Y37_ORDER
 ]
 
-# Slow, high-diagnostic hallmark markers
 HALLMARK_MARKERS: set[str] = {
     "DYS426", "DYS392", "DYS388", "DYS438", "DYS454", "DYS455", "DYS437", "DYS448",
 }
 
-# Multi-copy marker groups (FTDNA infinite-alleles / step-capped GD rules)
 MULTICOPY_PREFIXES: dict[str, list[str]] = {
     "DYS385": ["DYS385a", "DYS385b"],
     "DYS459": ["DYS459a", "DYS459b"],
@@ -105,12 +127,18 @@ def get_ystr_subclade_library() -> dict[str, Any]:
     return _SUBCLADES_CACHE
 
 
-# Backward-compatible export for Phase 6D tests
+# Backward-compatible export
 def _build_legacy_modals() -> list[dict[str, Any]]:
     lib = get_ystr_subclade_library()
     out: list[dict[str, Any]] = []
     for sub in lib["subclades"]:
-        vals = [sub["modal"][m] for m in FTDNA_Y37_ORDER]
+        modal = sub["modal"]
+        vals = []
+        for m in FTDNA_Y37_ORDER:
+            if m == "DYS389II":
+                vals.append(modal.get("DYS389I", 13) + modal.get("DYS389B", 16))
+            else:
+                vals.append(modal.get(m, 0))
         out.append({"clade": sub["clade"], "anchor_id": sub["anchor_id"], "values": vals})
     return out
 
@@ -157,7 +185,6 @@ def _normalize_dys389(parsed: dict[str, float]) -> dict[str, float]:
             if d2 >= 22.0:
                 parsed["DYS389B"] = round(d2 - d1, 2)
             else:
-                # User pasted DYS389B in the DYS389II slot
                 parsed["DYS389B"] = d2
                 parsed["DYS389II"] = round(d1 + d2, 2)
         elif db is not None and d2 is None:
@@ -169,7 +196,7 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
     """Parse FTDNA Y-STR strings in any of 3 formats:
     (a) Key-value pairs: 'DYS393=13, DYS390=24, DYS385=11-14'
     (b) Header + data row CSV/TSV paste
-    (c) Positional FTDNA order: '13 24 14 11 11-14 12 12 12 13 13 29 ...'
+    (c) Positional FTDNA order (respecting exact multi-copy token slots so 8-8-8 never shifts markers)
     """
     text = (raw_text or "").strip()
     if not text:
@@ -177,7 +204,7 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
 
     parsed: dict[str, float] = {}
 
-    # 1. Key-value format (e.g. DYS393=13 or DYS385: 11-14)
+    # 1. Key-value format
     kv_matches = list(_KV_PAIR_RE.finditer(text))
     if len(kv_matches) >= 3:
         for m in kv_matches:
@@ -187,8 +214,16 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
                 continue
             k_up = raw_k.upper().replace("-", "").replace("_", "")
             if k_up in MULTICOPY_PREFIXES and len(vals) >= 2:
-                for sub_name, sub_val in zip(MULTICOPY_PREFIXES[k_up], vals):
-                    parsed[sub_name] = sub_val
+                vals.sort()
+                slots = MULTICOPY_PREFIXES[k_up]
+                if len(slots) == 2:
+                    parsed[slots[0]] = vals[0]
+                    parsed[slots[1]] = vals[-1]
+                else:
+                    while len(vals) < len(slots):
+                        vals.append(vals[-1])
+                    for sub_name, sub_val in zip(slots, vals[: len(slots)]):
+                        parsed[sub_name] = sub_val
                 continue
             canon = _canonical_marker(raw_k)
             if canon:
@@ -216,8 +251,16 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
                         continue
                     h_up = h.upper().replace("-", "").replace("_", "")
                     if h_up in MULTICOPY_PREFIXES and len(vals) >= 2:
-                        for sub_name, sub_val in zip(MULTICOPY_PREFIXES[h_up], vals):
-                            parsed[sub_name] = sub_val
+                        vals.sort()
+                        slots = MULTICOPY_PREFIXES[h_up]
+                        if len(slots) == 2:
+                            parsed[slots[0]] = vals[0]
+                            parsed[slots[1]] = vals[-1]
+                        else:
+                            while len(vals) < len(slots):
+                                vals.append(vals[-1])
+                            for sub_name, sub_val in zip(slots, vals[: len(slots)]):
+                                parsed[sub_name] = sub_val
                     else:
                         canon = _canonical_marker(h)
                         if canon:
@@ -225,26 +268,51 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
                 if parsed:
                     return _normalize_dys389(parsed)
 
-    # 3. Positional FTDNA order (handles hyphenated multi-copy like 11-14 or 15-15-17-17)
-    raw_tokens = [t.strip().strip('"').strip("'") for t in re.split(r"[\s,;]+", text) if t.strip()]
-    flat_values: list[float] = []
-    for tok in raw_tokens:
-        if _NUM_OR_HYPHEN_RE.match(tok):
-            flat_values.extend(_expand_hyphenated_values(tok))
-
-    for marker_name, val in zip(FTDNA_FULL_ORDER, flat_values):
-        parsed[marker_name] = val
+    # 3. Positional FTDNA order with exact multi-copy slot alignment
+    raw_tokens = [
+        t.strip().strip('"').strip("'")
+        for t in re.split(r"[\s,;]+", text)
+        if t.strip() and _NUM_OR_HYPHEN_RE.match(t.strip().strip('"').strip("'"))
+    ]
+    t_idx = 0
+    for slot_names in FTDNA_FULL_SLOTS:
+        if t_idx >= len(raw_tokens):
+            break
+        tok = raw_tokens[t_idx]
+        if "-" in tok:
+            vals = _expand_hyphenated_values(tok)
+            t_idx += 1
+            if not vals:
+                continue
+            vals.sort()
+            if len(slot_names) == 2:
+                parsed[slot_names[0]] = vals[0]
+                parsed[slot_names[1]] = vals[-1]
+            elif len(slot_names) == 4:
+                while len(vals) < 4:
+                    vals.append(vals[-1])
+                for sname, v in zip(slot_names, vals[:4]):
+                    parsed[sname] = v
+            else:
+                parsed[slot_names[0]] = vals[0]
+        else:
+            for sname in slot_names:
+                if t_idx >= len(raw_tokens):
+                    break
+                vals = _expand_hyphenated_values(raw_tokens[t_idx])
+                t_idx += 1
+                if vals:
+                    parsed[sname] = vals[0]
 
     return _normalize_dys389(parsed)
 
 
 def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
-    """Subclade-level Bayesian stepwise-mutation Y-STR predictor across 92 subclades (A–T).
-    Scores on independent DYS389B = DYS389II - DYS389I with empirical marker variances
-    and slow-hallmark diagnostic weighting (Whit Athey / NevGen style).
+    """True Empirical Naive Bayes (Whit Athey-style) Y-STR subclade predictor.
+    Scores observed repeat counts directly against real empirical allele frequency tables
+    compiled from 19,055 SNP-confirmed public FTDNA haplotypes across all A–T branches.
     """
     obs = parse_ystr_input(str_input)
-    # Count unique physical markers parsed (excluding synthetic DYS389B duplicate)
     physical_count = sum(1 for k in obs if k != "DYS389B")
     if physical_count < 6:
         raise ValueError(
@@ -253,44 +321,61 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
         )
 
     lib = get_ystr_subclade_library()
-    sigmas: dict[str, float] = lib["marker_sigma"]
+    min_sigmas: dict[str, float] = lib["marker_min_sigma"]
     subclades: list[dict[str, Any]] = lib["subclades"]
 
-    # Determine which independent scoring markers are present in `obs`
     active_markers = [m for m in SCORING_MARKERS if m in obs]
     if not active_markers:
         raise ValueError("None of the parsed markers matched the Y-37 reference panel.")
 
     scored: list[dict[str, Any]] = []
     for sub in subclades:
-        modal: dict[str, float] = sub["modal"]
+        freqs_map: dict[str, dict[str, float]] = sub["freqs"]
+        mean_map: dict[str, float] = sub["mean"]
+        std_map: dict[str, float] = sub["std"]
+        modal_map: dict[str, int] = sub["modal"]
+        n_samples = max(int(sub.get("sample_size", 10)), 1)
+
+        # Empirical Dirichlet/Laplace shrinkage weight: trusts large-N empirical frequencies
+        # while smoothly falling back to empirical stepwise Laplace decay for unseen alleles
+        eps = min(0.35, 1.8 / (n_samples + 4.0))
+
         log_like = 0.0
         raw_step_sum = 0.0
+        matched = 0
         hallmark_matches = 0
         hallmark_total = 0
 
         for m in active_markers:
-            if m not in modal:
+            if m not in mean_map:
                 continue
-            diff = abs(obs[m] - modal[m])
-            capped = min(diff, 5.0)
-            sigma = sigmas.get(m, 1.0)
-            z = capped / sigma
+            x = obs[m]
+            x_key = str(int(round(x)))
+            emp_freq = freqs_map.get(m, {}).get(x_key, 0.0)
+            mu = mean_map[m]
+            sigma = max(std_map.get(m, 0.8), min_sigmas.get(m, 0.3))
 
-            # Combined Laplace + Gaussian stepwise mutation log-likelihood
-            log_like -= z + 0.30 * (z * z)
-            raw_step_sum += diff
+            diff_mean = min(abs(x - mu), 6.0)
+            stepwise_p = (1.0 / (2.0 * sigma)) * math.exp(-diff_mean / sigma)
+            # Combine real empirical allele frequency + empirical stepwise Laplace tail
+            prob = (1.0 - eps) * emp_freq + eps * stepwise_p
+            prob = max(prob, 1e-6)
+            log_like += math.log(prob)
+
+            modal_val = modal_map.get(m, round(mu))
+            diff_modal = abs(x - modal_val)
+            raw_step_sum += diff_modal
+            matched += 1
 
             if m in HALLMARK_MARKERS:
                 hallmark_total += 1
-                if diff < 0.25:
+                if diff_modal < 0.25 or emp_freq >= 0.15:
                     hallmark_matches += 1
-                else:
-                    # Extra diagnostic penalty on slow hallmark marker mismatches
-                    log_like -= 1.4 * min(diff, 3.0)
 
-        matched = len(active_markers)
-        avg_step = raw_step_sum / max(matched, 1)
+        if matched == 0:
+            continue
+
+        avg_step = raw_step_sum / matched
         scored.append(
             {
                 "clade": sub["clade"],
@@ -298,6 +383,7 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
                 "anchor_id": sub["anchor_id"],
                 "ytree_clade": sub["ytree_clade"],
                 "upstream_lineage": sub.get("upstream_lineage"),
+                "sample_size": n_samples,
                 "log_like": log_like,
                 "matched_markers": matched,
                 "avg_step_diff": round(avg_step, 3),
@@ -305,16 +391,18 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
             }
         )
 
-    # Calibrated Bayesian posterior via log-sum-exp softmax
+    if not scored:
+        raise ValueError("Unable to score Y-STR profile against reference library.")
+
+    # True Naive Bayes posterior via log-sum-exp softmax
     max_ll = max(s["log_like"] for s in scored)
-    temperature = 0.85
-    exps = [math.exp(max(-60.0, (s["log_like"] - max_ll) / temperature)) for s in scored]
+    exps = [math.exp(max(-60.0, s["log_like"] - max_ll)) for s in scored]
     denom = sum(exps) or 1.0
 
     for s, e in zip(scored, exps):
         s["probability_pct"] = round((e / denom) * 100.0, 1)
 
-    scored.sort(key=lambda x: (-x["probability_pct"], x["avg_step_diff"]))
+    scored.sort(key=lambda x: (-x["probability_pct"], -x["log_like"], x["avg_step_diff"]))
     top3 = scored[:3]
 
     predictions: list[dict[str, Any]] = []
@@ -328,6 +416,7 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
                 "macro_clade": item["macro"],
                 "ytree_clade": item["ytree_clade"],
                 "upstream_lineage": item.get("upstream_lineage"),
+                "sample_size": item["sample_size"],
                 "probability_pct": item["probability_pct"],
                 "matched_markers": item["matched_markers"],
                 "avg_step_diff": item["avg_step_diff"],
@@ -341,7 +430,7 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
         "subclades_evaluated": len(subclades),
         "top_predictions": predictions,
         "disclaimer": (
-            "Y-STRs predict subclades statistically via stepwise-mutation Bayesian likelihoods; "
+            "Empirical Naive Bayes prediction trained on 19,055 SNP-confirmed public FTDNA haplotypes; "
             "SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
         ),
     }
