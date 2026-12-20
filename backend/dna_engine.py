@@ -651,36 +651,53 @@ def _looks_like_vcf(text: str, filename: str) -> bool:
     return False
 
 
-def parse_bigy_vcf(text: str, filename: str) -> dict[str, Any]:
-    """Parse Big Y / WGS VCF (.vcf / .vcf.gz) for Y-DNA calls and private/novel variants."""
+def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
+    """Stream-parse Big Y / WGS VCF or gVCF (.vcf / .vcf.gz) line-by-line with minimal RAM.
+    Fast-skips non-Y/MT rows and reference-only (<NON_REF> / ALT=.) gVCF blocks before full parsing.
+    """
     build_hint: str | None = None
     y_entries: list[tuple[str, int, str]] = []
     mt_rows: dict[int, tuple[str, str]] = {}
     derived_alt_snps: list[tuple[int, str, str]] = []
     total_valid = 0
 
-    for line in io.StringIO(text):
-        stripped = line.strip()
-        if not stripped:
+    line_iter = io.StringIO(lines_or_text) if isinstance(lines_or_text, str) else lines_or_text
+    valid_chrom_prefixes = {
+        "Y", "CHRY", "24", "MT", "M", "CHRM", "CHRMT", "26",
+    }
+
+    for line in line_iter:
+        if not line:
             continue
-        if stripped.startswith("##"):
-            low = stripped.lower()
-            if "reference=" in low or "contig=" in low:
-                if "grch38" in low or "hg38" in low or "57227415" in low:
-                    build_hint = "GRCh38"
-                elif "grch37" in low or "hg19" in low or "59373566" in low:
-                    build_hint = "GRCh37"
-            continue
-        if stripped.startswith("#"):
+        c0 = line[0]
+        if c0 == "#":
+            if len(line) > 2 and line[1] == "#":
+                low = line.lower()
+                if "reference=" in low or "contig=" in low:
+                    if "grch38" in low or "hg38" in low or "57227415" in low:
+                        build_hint = "GRCh38"
+                    elif "grch37" in low or "hg19" in low or "59373566" in low:
+                        build_hint = "GRCh37"
             continue
 
-        parts = stripped.split("\t")
+        # Fast-path chromosome check before splitting the entire line
+        tab1 = line.find("\t")
+        if tab1 <= 0:
+            continue
+        raw_chrom_up = line[:tab1].strip().upper()
+        if raw_chrom_up not in valid_chrom_prefixes:
+            continue
+
+        parts = line.rstrip("\r\n").split("\t")
         if len(parts) < 8:
             continue
 
-        chrom = normalize_chromosome(parts[0])
-        if chrom not in ("Y", "MT"):
+        # Fast-skip reference-only gVCF blocks (ALT is '.', '<NON_REF>', or '<*>')
+        alt_field = parts[4].strip().upper()
+        if alt_field in (".", "", "<NON_REF>", "<*>"):
             continue
+
+        chrom = "Y" if raw_chrom_up in ("Y", "CHRY", "24") else "MT"
 
         try:
             pos = int(parts[1])
@@ -689,54 +706,70 @@ def parse_bigy_vcf(text: str, filename: str) -> dict[str, Any]:
         if pos <= 0:
             continue
 
-        marker_id = parts[2].strip() if parts[2].strip() != "." else f"chr{chrom}:{pos}"
-        ref = parts[3].strip().upper()
-        alt_field = parts[4].strip().upper()
         filt = parts[6].strip().upper()
-
         if filt not in ("PASS", ".", ""):
+            continue
+
+        ref = parts[3].strip().upper()
+        if len(ref) != 1 or ref not in VALID_NUCLEOTIDES:
             continue
 
         # Parse sample genotype GT (default to derived ALT if 8-col sites-only VCF)
         gt_raw = "1"
         if len(parts) >= 10:
-            fmt_cols = parts[8].split(":")
-            sample_cols = parts[9].split(":")
-            gt_idx = fmt_cols.index("GT") if "GT" in fmt_cols else 0
-            if gt_idx >= len(sample_cols):
-                continue
-            gt_raw = sample_cols[gt_idx].strip()
+            fmt_str = parts[8]
+            sample_str = parts[9]
+            if fmt_str == "GT" or fmt_str.startswith("GT:"):
+                colon = sample_str.find(":")
+                gt_raw = sample_str[:colon] if colon != -1 else sample_str
+            else:
+                fmt_cols = fmt_str.split(":")
+                sample_cols = sample_str.split(":")
+                gt_idx = fmt_cols.index("GT") if "GT" in fmt_cols else 0
+                if gt_idx >= len(sample_cols):
+                    continue
+                gt_raw = sample_cols[gt_idx]
+            gt_raw = gt_raw.strip()
 
         if not gt_raw or gt_raw in (".", "./.", ".|."):
-            continue
-
-        alleles = re.split(r"[/|]", gt_raw)
-        valid_alleles = [a for a in alleles if a not in ("", ".")]
-        if not valid_alleles:
             continue
 
         called_base: str | None = None
         is_derived_alt = False
         alts = [a.strip() for a in alt_field.split(",")]
 
-        if all(a == "0" for a in valid_alleles):
-            if len(ref) == 1 and ref in VALID_NUCLEOTIDES:
+        if gt_raw in ("0", "0/0", "0|0"):
+            called_base = ref
+        elif gt_raw in ("1", "1/1", "1|1"):
+            alt_base = alts[0] if alts else ""
+            if len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
+                called_base = alt_base
+                is_derived_alt = True
+        else:
+            alleles = re.split(r"[/|]", gt_raw)
+            valid_alleles = [a for a in alleles if a not in ("", ".")]
+            if not valid_alleles:
+                continue
+            if all(a == "0" for a in valid_alleles):
                 called_base = ref
-        elif all(a == valid_alleles[0] and a.isdigit() and int(a) >= 1 for a in valid_alleles):
-            alt_idx = int(valid_alleles[0]) - 1
-            if 0 <= alt_idx < len(alts):
-                alt_base = alts[alt_idx]
-                if len(ref) == 1 and len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
-                    called_base = alt_base
-                    is_derived_alt = True
+            elif all(a == valid_alleles[0] and a.isdigit() and int(a) >= 1 for a in valid_alleles):
+                alt_idx = int(valid_alleles[0]) - 1
+                if 0 <= alt_idx < len(alts):
+                    alt_base = alts[alt_idx]
+                    if len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
+                        called_base = alt_base
+                        is_derived_alt = True
 
         if called_base is None:
             continue
 
+        raw_id = parts[2].strip()
+        marker_id = raw_id if (raw_id and raw_id != ".") else f"chr{chrom}:{pos}"
         total_valid += 1
+
         if chrom == "Y":
             y_entries.append((marker_id, pos, called_base))
-            if is_derived_alt and ref in VALID_NUCLEOTIDES and called_base != ref:
+            if is_derived_alt and called_base != ref:
                 derived_alt_snps.append((pos, ref, called_base))
         elif chrom == "MT" and 1 <= pos <= 16569:
             mt_rows[pos] = (marker_id, called_base)
@@ -1785,16 +1818,7 @@ def call_mtdna_phylotree17(mt_rows: dict[int, tuple[str, str]]) -> dict[str, Any
 # ============================================================================
 
 
-def parse_raw_dna_stream(
-    content_bytes: bytes,
-    filename: str,
-    sex: str = "male",
-) -> dict[str, Any]:
-    norm_sex = (sex or "").strip().lower()
-    if norm_sex not in ("male", "female"):
-        raise ValueError("Biological sex must be 'male' or 'female'.")
-
-    converted = convert_raw_dna_content(content_bytes, filename)
+def _finalize_dna_analysis(converted: dict[str, Any], filename: str, norm_sex: str) -> dict[str, Any]:
     y_entries: list[tuple[str, int, str]] = converted["y_entries"]
     mt_rows: dict[int, tuple[str, str]] = converted["mt_rows"]
 
@@ -1832,6 +1856,74 @@ def parse_raw_dna_stream(
             "Consumer microarray chips type a subset of phylogenetic sites; WGS / Big Y-700 resolves private terminal branches."
         ),
     }
+
+
+def parse_raw_dna_stream(
+    content_bytes: bytes,
+    filename: str,
+    sex: str = "male",
+) -> dict[str, Any]:
+    norm_sex = (sex or "").strip().lower()
+    if norm_sex not in ("male", "female"):
+        raise ValueError("Biological sex must be 'male' or 'female'.")
+
+    converted = convert_raw_dna_content(content_bytes, filename)
+    return _finalize_dna_analysis(converted, filename, norm_sex)
+
+
+def parse_raw_dna_fileobj(
+    fileobj: Any,
+    filename: str,
+    sex: str = "male",
+) -> dict[str, Any]:
+    """Memory-safe streaming upload entrypoint: streams Big Y .vcf/.vcf.gz line-by-line
+    without ever loading the full file into RAM; delegates compact chip files to convert_raw_dna_content.
+    """
+    norm_sex = (sex or "").strip().lower()
+    if norm_sex not in ("male", "female"):
+        raise ValueError("Biological sex must be 'male' or 'female'.")
+
+    low_name = filename.lower()
+    if low_name.endswith(".bam") or low_name.endswith(".cram"):
+        raise ValueError(
+            "BAM/CRAM alignment files are too large for web upload. "
+            "Please upload your Big Y VCF (.vcf / .vcf.gz) or FTDNA CSV SNP export instead."
+        )
+
+    # Peek first 2 bytes to detect gzip magic without consuming stream
+    fileobj.seek(0)
+    magic = fileobj.read(2)
+    fileobj.seek(0)
+    if not magic:
+        raise ValueError("Uploaded file is empty.")
+
+    is_gz = low_name.endswith(".gz") or magic == b"\x1f\x8b"
+    is_vcf_name = low_name.endswith(".vcf") or low_name.endswith(".vcf.gz")
+
+    if is_vcf_name:
+        inner_name = filename[:-3] if low_name.endswith(".gz") else filename
+        if is_gz:
+            try:
+                with gzip.GzipFile(fileobj=fileobj, mode="rb") as gz:
+                    text_stream = io.TextIOWrapper(gz, encoding="utf-8", errors="ignore")
+                    converted = parse_bigy_vcf(text_stream, inner_name)
+            except OSError as exc:
+                raise ValueError("Uploaded .vcf.gz archive is corrupted or unreadable.") from exc
+        else:
+            text_stream = io.TextIOWrapper(fileobj, encoding="utf-8", errors="ignore")
+            try:
+                converted = parse_bigy_vcf(text_stream, inner_name)
+            finally:
+                text_stream.detach()
+        converted["filename"] = filename
+        return _finalize_dna_analysis(converted, filename, norm_sex)
+
+    # Non-VCF uploads (.txt, .csv, .tsv, .zip) are compact consumer chip files
+    content_bytes = fileobj.read()
+    if not content_bytes:
+        raise ValueError("Uploaded file is empty.")
+    converted = convert_raw_dna_content(content_bytes, filename)
+    return _finalize_dna_analysis(converted, filename, norm_sex)
 
 
 # ---------------------------------------------------------------------------

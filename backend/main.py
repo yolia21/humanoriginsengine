@@ -20,6 +20,7 @@ from dna_engine import (
     get_haplogroup_by_id,
     load_g25_reference,
     load_haplogroups,
+    parse_raw_dna_fileobj,
     parse_raw_dna_stream,
     search_deep_haplogroups,
 )
@@ -568,17 +569,14 @@ def run_g25_distance(payload: G25Request) -> dict[str, Any]:
 
 
 @app.post("/api/dna/upload")
-async def upload_raw_dna(
+def upload_raw_dna(
     file: UploadFile = File(...),
     sex: str = Form(...),
 ) -> dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing uploaded filename.")
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     try:
-        return parse_raw_dna_stream(content, file.filename, sex=sex)
+        return parse_raw_dna_fileobj(file.file, file.filename, sex=sex)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

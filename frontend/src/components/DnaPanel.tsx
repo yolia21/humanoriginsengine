@@ -130,6 +130,7 @@ export default function DnaPanel({
   const [selectedSex, setSelectedSex] = useState<BiologicalSex | null>(null);
   const [lastUploadedFile, setLastUploadedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState<string>("");
   const [uploadResult, setUploadResult] = useState<DnaUploadResponse | null>(
     null
   );
@@ -279,16 +280,124 @@ export default function DnaPanel({
     }
   };
 
+  const prefilterBigYVcfLocally = async (file: File): Promise<File> => {
+    const low = file.name.toLowerCase();
+    const isGz = low.endsWith(".vcf.gz") || low.endsWith(".gz");
+    const isVcf = low.endsWith(".vcf") || low.endsWith(".vcf.gz");
+    if (!isVcf) return file;
+
+    setUploadStatusText("Filtering Big Y VCF locally…");
+
+    let byteStream: ReadableStream<Uint8Array> = file.stream();
+    if (isGz && typeof DecompressionStream !== "undefined") {
+      byteStream = byteStream.pipeThrough(
+        new DecompressionStream("gzip") as unknown as ReadableWritablePair<
+          Uint8Array,
+          Uint8Array
+        >
+      );
+    } else if (isGz) {
+      // Browser lacks DecompressionStream: fall back to backend streaming gzip
+      return file;
+    }
+
+    const reader = byteStream.getReader();
+    const decoder = new TextDecoder("utf-8");
+    const keptLines: string[] = [];
+    let carry = "";
+
+    const validChroms = new Set([
+      "Y",
+      "CHRY",
+      "24",
+      "MT",
+      "M",
+      "CHRM",
+      "CHRMT",
+      "26",
+    ]);
+
+    const processLine = (line: string) => {
+      if (!line) return;
+      if (line.charCodeAt(0) === 35) {
+        // '#' header
+        const lowLine = line.toLowerCase();
+        if (
+          lowLine.startsWith("##fileformat=") ||
+          lowLine.startsWith("##reference=") ||
+          lowLine.startsWith("##contig=") ||
+          lowLine.startsWith("#chrom\t")
+        ) {
+          keptLines.push(line);
+        }
+        return;
+      }
+      const t1 = line.indexOf("\t");
+      if (t1 <= 0) return;
+      const chrom = line.slice(0, t1).trim().toUpperCase();
+      if (!validChroms.has(chrom)) return;
+
+      // Fast-locate ALT column (index 4: after 4th tab)
+      const t2 = line.indexOf("\t", t1 + 1);
+      if (t2 < 0) return;
+      const t3 = line.indexOf("\t", t2 + 1);
+      if (t3 < 0) return;
+      const t4 = line.indexOf("\t", t3 + 1);
+      if (t4 < 0) return;
+      const t5 = line.indexOf("\t", t4 + 1);
+      if (t5 < 0) return;
+      const alt = line.slice(t4 + 1, t5).trim().toUpperCase();
+      if (!alt || alt === "." || alt === "<NON_REF>" || alt === "<*>") {
+        return;
+      }
+      keptLines.push(line);
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = carry + decoder.decode(value, { stream: true });
+        let start = 0;
+        let nl = chunk.indexOf("\n", start);
+        while (nl !== -1) {
+          let line = chunk.slice(start, nl);
+          if (line.endsWith("\r")) line = line.slice(0, -1);
+          processLine(line);
+          start = nl + 1;
+          nl = chunk.indexOf("\n", start);
+        }
+        carry = chunk.slice(start);
+      }
+      const tail = carry + decoder.decode();
+      if (tail) {
+        processLine(tail.endsWith("\r") ? tail.slice(0, -1) : tail);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const outName = low.endsWith(".gz") ? file.name.slice(0, -3) : file.name;
+    return new File([keptLines.join("\n") + "\n"], outName, {
+      type: "text/plain",
+    });
+  };
+
   const runDnaUpload = async (file: File, sex: BiologicalSex) => {
     setIsUploading(true);
+    setUploadStatusText("");
     setUploadError(null);
     setUploadResult(null);
     setShowPositiveSnps(true);
     setShowNegativeSnps(false);
+    setShowNovelVariants(false);
     try {
-      const res = await uploadRawDna(file, sex);
+      const preparedFile = await prefilterBigYVcfLocally(file);
+      setUploadStatusText(
+        sex === "male" ? "Analyzing Y-SNPs & mtDNA…" : "Analyzing mtDNA…"
+      );
+      const res = await uploadRawDna(preparedFile, sex);
       setUploadResult(res);
-      // Refresh local haplogroups list if not yet loaded
       if (res.predicted_haplogroup) {
         onSelectHaplogroup(res.predicted_haplogroup);
       } else if (sex === "female") {
@@ -298,6 +407,7 @@ export default function DnaPanel({
       setUploadError((err as Error).message || "Failed to parse raw DNA file.");
     } finally {
       setIsUploading(false);
+      setUploadStatusText("");
     }
   };
 
@@ -1084,7 +1194,9 @@ export default function DnaPanel({
                         key={pred.clade}
                         type="button"
                         onClick={() => {
-                          if (pred.migration_anchor) {
+                          if (pred.ytree_clade) {
+                            handleJumpToClade(pred.ytree_clade, "Y-DNA");
+                          } else if (pred.migration_anchor) {
                             onSelectHaplogroup(pred.migration_anchor);
                           }
                         }}
@@ -1328,8 +1440,10 @@ export default function DnaPanel({
               <div className="flex flex-col items-center gap-2 text-xs text-[#f5d0fe]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#e879f9]" />
                 <span>
-                  Normalizing array &amp; calling{" "}
-                  {selectedSex === "male" ? "Y-DNA + mtDNA" : "mtDNA"}…
+                  {uploadStatusText ||
+                    (selectedSex === "male"
+                      ? "Analyzing Y-SNPs & mtDNA…"
+                      : "Analyzing mtDNA…")}
                 </span>
               </div>
             ) : (

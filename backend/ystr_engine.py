@@ -1,13 +1,18 @@
-"""Y-STR Haplogroup Predictor & FTDNA-Style Pairwise Genetic Distance Engine (Phase 6D)."""
+"""Subclade-Level Bayesian Y-STR Haplogroup Predictor & FTDNA Pairwise GD Engine (Phase 6E)."""
 from __future__ import annotations
 
+import json
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 from dna_engine import get_haplogroup_by_id, resolve_macro_haplogroup
 
-# Standard FTDNA Y-37 / Y-67 / Y-111 panel order (first 37 markers cover Y-12, Y-25, Y-37)
+ROOT_DIR = Path(__file__).resolve().parent.parent
+YSTR_SUBCLADES_PATH = ROOT_DIR / "data" / "dna" / "ystr_subclades.json"
+
+# Standard FTDNA Y-37 / Y-67 panel order
 FTDNA_Y37_ORDER: list[str] = [
     # Y-12 (1..12)
     "DYS393", "DYS390", "DYS19", "DYS391", "DYS385a", "DYS385b",
@@ -31,6 +36,16 @@ FTDNA_Y67_EXTRA: list[str] = [
 
 FTDNA_FULL_ORDER: list[str] = FTDNA_Y37_ORDER + FTDNA_Y67_EXTRA
 
+# Independent Bayesian scoring markers: uses DYS389B (DYS389II - DYS389I) instead of DYS389II
+SCORING_MARKERS: list[str] = [
+    m if m != "DYS389II" else "DYS389B" for m in FTDNA_Y37_ORDER
+]
+
+# Slow, high-diagnostic hallmark markers
+HALLMARK_MARKERS: set[str] = {
+    "DYS426", "DYS392", "DYS388", "DYS438", "DYS454", "DYS455", "DYS437", "DYS448",
+}
+
 # Multi-copy marker groups (FTDNA infinite-alleles / step-capped GD rules)
 MULTICOPY_PREFIXES: dict[str, list[str]] = {
     "DYS385": ["DYS385a", "DYS385b"],
@@ -46,7 +61,6 @@ MULTICOPY_MEMBER_SET: set[str] = {
     m for members in MULTICOPY_PREFIXES.values() for m in members
 }
 
-# Canonical marker alias map (normalized uppercase -> canonical name)
 MARKER_ALIASES: dict[str, str] = {
     "DYS394": "DYS19",
     "GATAH4": "Y-GATA-H4",
@@ -58,6 +72,8 @@ MARKER_ALIASES: dict[str, str] = {
     "DYS3892": "DYS389II",
     "DYS389I": "DYS389I",
     "DYS389II": "DYS389II",
+    "DYS389B": "DYS389B",
+    "DYS389-B": "DYS389B",
     "DYS385A": "DYS385a",
     "DYS385B": "DYS385b",
     "DYS459A": "DYS459a",
@@ -79,242 +95,27 @@ for _m in FTDNA_FULL_ORDER:
     MARKER_ALIASES[_m.upper().replace("_", "").replace("-", "")] = _m
     MARKER_ALIASES[_m.upper()] = _m
 
-# Phylogenetic weights derived from inverse mutation rates (mu):
-# Slower markers (DYS426, DYS392, DYS388, DYS438, DYS454, DYS455, DYS437) carry higher weight;
-# Hypermutable markers (CDYa/b, DYS449, DYS576, DYS570) carry lower weight.
-MARKER_WEIGHTS: dict[str, float] = {
-    "DYS426": 3.2,
-    "DYS392": 2.8,
-    "DYS388": 2.8,
-    "DYS438": 2.7,
-    "DYS454": 2.4,
-    "DYS455": 2.4,
-    "DYS437": 2.2,
-    "DYS448": 2.1,
-    "DYS393": 1.9,
-    "DYS390": 1.7,
-    "DYS19": 1.7,
-    "DYS391": 1.5,
-    "DYS385a": 1.4,
-    "DYS385b": 1.4,
-    "DYS439": 1.1,
-    "DYS389I": 1.5,
-    "DYS389II": 1.2,
-    "DYS458": 0.9,
-    "DYS459a": 1.5,
-    "DYS459b": 1.5,
-    "DYS447": 1.4,
-    "DYS449": 0.65,
-    "DYS464a": 1.1,
-    "DYS464b": 1.1,
-    "DYS464c": 1.1,
-    "DYS464d": 1.1,
-    "DYS460": 1.3,
-    "Y-GATA-H4": 1.5,
-    "YCAIIa": 1.8,
-    "YCAIIb": 1.8,
-    "DYS456": 1.0,
-    "DYS607": 1.1,
-    "DYS576": 0.65,
-    "DYS570": 0.65,
-    "CDYa": 0.5,
-    "CDYb": 0.5,
-    "DYS442": 1.3,
-}
+_SUBCLADES_CACHE: dict[str, Any] | None = None
 
-# Curated Y-37 modal haplotypes for 21 major Y-DNA clades
-# Order matches FTDNA_Y37_ORDER (37 values each)
-MODAL_HAPLOTYPES: list[dict[str, Any]] = [
-    {
-        "clade": "R1b",
-        "anchor_id": "R1b",
-        "values": [
-            13, 24, 14, 11, 11, 14, 12, 12, 12, 13, 13, 29,
-            17, 9, 10, 11, 11, 25, 15, 19, 29, 15, 15, 17, 17,
-            11, 11, 19, 23, 16, 15, 18, 17, 36, 38, 12, 12,
-        ],
-    },
-    {
-        "clade": "R1a",
-        "anchor_id": "R1a",
-        "values": [
-            13, 25, 16, 11, 11, 14, 12, 12, 10, 13, 11, 30,
-            15, 9, 10, 11, 11, 23, 14, 20, 32, 12, 15, 15, 16,
-            11, 12, 19, 23, 16, 16, 18, 18, 35, 39, 12, 11,
-        ],
-    },
-    {
-        "clade": "R2",
-        "anchor_id": "R2",
-        "values": [
-            14, 22, 14, 10, 14, 17, 12, 12, 10, 13, 10, 29,
-            17, 9, 9, 11, 11, 25, 14, 19, 29, 13, 14, 15, 16,
-            10, 12, 19, 22, 15, 15, 17, 17, 36, 38, 12, 11,
-        ],
-    },
-    {
-        "clade": "J2a",
-        "anchor_id": "J2",
-        "values": [
-            12, 23, 14, 10, 13, 16, 11, 15, 12, 13, 11, 29,
-            17, 8, 9, 11, 11, 25, 15, 20, 29, 13, 15, 16, 17,
-            11, 11, 19, 22, 15, 14, 18, 17, 35, 38, 12, 9,
-        ],
-    },
-    {
-        "clade": "J2b",
-        "anchor_id": "J2",
-        "values": [
-            12, 24, 14, 10, 13, 17, 11, 15, 11, 13, 11, 29,
-            16, 8, 9, 11, 11, 25, 16, 20, 29, 14, 14, 15, 16,
-            10, 11, 19, 22, 15, 14, 17, 18, 35, 37, 12, 9,
-        ],
-    },
-    {
-        "clade": "J1",
-        "anchor_id": "J1",
-        "values": [
-            12, 23, 14, 11, 13, 18, 11, 17, 11, 13, 11, 30,
-            18, 8, 9, 11, 11, 26, 14, 20, 28, 12, 14, 15, 16,
-            10, 11, 19, 22, 14, 14, 18, 18, 35, 38, 12, 10,
-        ],
-    },
-    {
-        "clade": "G2a",
-        "anchor_id": "G2a",
-        "values": [
-            14, 22, 15, 10, 14, 15, 11, 12, 12, 13, 11, 29,
-            17, 9, 9, 11, 11, 23, 16, 21, 29, 12, 14, 14, 15,
-            11, 11, 20, 21, 15, 14, 16, 17, 34, 36, 12, 10,
-        ],
-    },
-    {
-        "clade": "G1",
-        "anchor_id": "G1",
-        "values": [
-            14, 22, 15, 10, 13, 14, 11, 12, 12, 12, 11, 28,
-            16, 9, 9, 11, 11, 23, 16, 22, 29, 13, 14, 15, 15,
-            10, 11, 19, 21, 15, 15, 17, 17, 35, 36, 12, 10,
-        ],
-    },
-    {
-        "clade": "C1b (C-M356)",
-        "anchor_id": "C1b",
-        "values": [
-            12, 22, 15, 10, 13, 18, 11, 13, 11, 13, 11, 29,
-            17, 8, 9, 11, 11, 25, 14, 20, 29, 13, 15, 16, 17,
-            10, 11, 19, 21, 15, 14, 17, 17, 35, 37, 12, 10,
-        ],
-    },
-    {
-        "clade": "C2",
-        "anchor_id": "C2",
-        "values": [
-            13, 25, 16, 10, 12, 13, 11, 13, 10, 13, 11, 29,
-            18, 8, 9, 11, 11, 25, 14, 22, 30, 12, 14, 15, 16,
-            11, 11, 19, 21, 15, 15, 18, 18, 36, 38, 12, 10,
-        ],
-    },
-    {
-        "clade": "E1b1b",
-        "anchor_id": "E1b1b",
-        "values": [
-            13, 24, 13, 10, 16, 18, 11, 12, 12, 13, 11, 30,
-            16, 9, 9, 11, 11, 26, 14, 20, 31, 14, 15, 16, 17,
-            10, 11, 19, 21, 16, 14, 17, 18, 34, 37, 12, 10,
-        ],
-    },
-    {
-        "clade": "E1b1a",
-        "anchor_id": "E",
-        "values": [
-            15, 21, 15, 10, 16, 17, 11, 12, 12, 13, 11, 30,
-            17, 9, 9, 11, 11, 24, 14, 21, 30, 15, 15, 16, 17,
-            11, 12, 19, 21, 15, 13, 17, 18, 34, 37, 12, 11,
-        ],
-    },
-    {
-        "clade": "I1",
-        "anchor_id": "I1",
-        "values": [
-            13, 22, 14, 10, 13, 14, 11, 14, 11, 12, 11, 28,
-            15, 8, 9, 8, 11, 23, 16, 20, 28, 12, 14, 15, 16,
-            10, 10, 19, 21, 14, 14, 18, 19, 34, 36, 12, 10,
-        ],
-    },
-    {
-        "clade": "I2",
-        "anchor_id": "I2",
-        "values": [
-            13, 24, 16, 11, 14, 15, 11, 13, 13, 13, 11, 31,
-            17, 8, 9, 11, 11, 25, 15, 20, 31, 14, 15, 16, 16,
-            11, 11, 19, 21, 15, 14, 18, 18, 36, 37, 13, 10,
-        ],
-    },
-    {
-        "clade": "L",
-        "anchor_id": "L",
-        "values": [
-            11, 22, 14, 10, 14, 15, 11, 12, 12, 12, 14, 28,
-            17, 9, 10, 11, 11, 25, 14, 20, 29, 13, 14, 15, 16,
-            10, 11, 19, 21, 15, 14, 17, 17, 35, 37, 12, 10,
-        ],
-    },
-    {
-        "clade": "H",
-        "anchor_id": "H",
-        "values": [
-            12, 22, 15, 10, 15, 18, 11, 12, 11, 14, 11, 30,
-            16, 9, 9, 11, 11, 24, 14, 19, 30, 14, 15, 16, 17,
-            11, 11, 19, 22, 15, 15, 17, 18, 36, 38, 12, 9,
-        ],
-    },
-    {
-        "clade": "Q",
-        "anchor_id": "Q",
-        "values": [
-            13, 24, 13, 10, 14, 17, 12, 12, 12, 13, 14, 30,
-            17, 9, 9, 11, 11, 25, 14, 19, 29, 13, 14, 15, 16,
-            10, 11, 19, 22, 15, 15, 17, 17, 36, 38, 12, 11,
-        ],
-    },
-    {
-        "clade": "O",
-        "anchor_id": "O",
-        "values": [
-            12, 23, 15, 10, 13, 19, 11, 12, 12, 12, 13, 28,
-            17, 9, 9, 11, 11, 25, 14, 19, 29, 13, 14, 15, 16,
-            11, 11, 19, 21, 15, 15, 17, 18, 36, 38, 12, 10,
-        ],
-    },
-    {
-        "clade": "N",
-        "anchor_id": "N",
-        "values": [
-            14, 23, 14, 11, 11, 13, 11, 12, 10, 14, 14, 30,
-            17, 9, 9, 11, 11, 25, 14, 19, 28, 14, 14, 15, 15,
-            10, 12, 19, 22, 14, 15, 17, 18, 36, 38, 12, 10,
-        ],
-    },
-    {
-        "clade": "T",
-        "anchor_id": "T",
-        "values": [
-            13, 23, 14, 10, 13, 16, 11, 12, 11, 13, 12, 29,
-            16, 9, 9, 11, 11, 25, 14, 20, 28, 13, 15, 15, 16,
-            11, 11, 19, 21, 15, 15, 17, 18, 35, 37, 12, 9,
-        ],
-    },
-    {
-        "clade": "D",
-        "anchor_id": "D",
-        "values": [
-            13, 25, 15, 10, 13, 19, 11, 12, 12, 14, 10, 30,
-            17, 9, 9, 11, 11, 25, 14, 20, 29, 12, 14, 15, 16,
-            11, 11, 19, 22, 15, 14, 17, 17, 35, 37, 12, 10,
-        ],
-    },
-]
+
+def get_ystr_subclade_library() -> dict[str, Any]:
+    global _SUBCLADES_CACHE
+    if _SUBCLADES_CACHE is None:
+        _SUBCLADES_CACHE = json.loads(YSTR_SUBCLADES_PATH.read_text(encoding="utf-8"))
+    return _SUBCLADES_CACHE
+
+
+# Backward-compatible export for Phase 6D tests
+def _build_legacy_modals() -> list[dict[str, Any]]:
+    lib = get_ystr_subclade_library()
+    out: list[dict[str, Any]] = []
+    for sub in lib["subclades"]:
+        vals = [sub["modal"][m] for m in FTDNA_Y37_ORDER]
+        out.append({"clade": sub["clade"], "anchor_id": sub["anchor_id"], "values": vals})
+    return out
+
+
+MODAL_HAPLOTYPES: list[dict[str, Any]] = _build_legacy_modals()
 
 _KV_PAIR_RE = re.compile(
     r"([A-Za-z][A-Za-z0-9_-]{1,15})\s*[:=]\s*(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)*)"
@@ -341,6 +142,27 @@ def _expand_hyphenated_values(raw_val: str) -> list[float]:
         except ValueError:
             continue
     return out
+
+
+def _normalize_dys389(parsed: dict[str, float]) -> dict[str, float]:
+    """Auto-detect DYS389II total (~26-34) vs DYS389B (~13-20) and ensure BOTH
+    DYS389B (independent locus for Bayesian scoring) and DYS389II (for GD) are populated.
+    """
+    d1 = parsed.get("DYS389I")
+    d2 = parsed.get("DYS389II")
+    db = parsed.get("DYS389B")
+
+    if d1 is not None:
+        if d2 is not None and db is None:
+            if d2 >= 22.0:
+                parsed["DYS389B"] = round(d2 - d1, 2)
+            else:
+                # User pasted DYS389B in the DYS389II slot
+                parsed["DYS389B"] = d2
+                parsed["DYS389II"] = round(d1 + d2, 2)
+        elif db is not None and d2 is None:
+            parsed["DYS389II"] = round(d1 + db, 2)
+    return parsed
 
 
 def parse_ystr_input(raw_text: str) -> dict[str, float]:
@@ -372,7 +194,7 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
             if canon:
                 parsed[canon] = vals[0]
         if parsed:
-            return parsed
+            return _normalize_dys389(parsed)
 
     # 2. Header + Data row CSV/TSV paste
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
@@ -381,11 +203,12 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
         if sep:
             hdr = [c.strip().strip('"').strip("'") for c in lines[0].split(sep)]
             row = [c.strip().strip('"').strip("'") for c in lines[1].split(sep)]
-            matched_hdrs = 0
-            for h in hdr:
-                h_up = h.upper().replace("-", "").replace("_", "")
-                if h_up in MULTICOPY_PREFIXES or _canonical_marker(h):
-                    matched_hdrs += 1
+            matched_hdrs = sum(
+                1
+                for h in hdr
+                if h.upper().replace("-", "").replace("_", "") in MULTICOPY_PREFIXES
+                or _canonical_marker(h)
+            )
             if matched_hdrs >= 3:
                 for h, cell in zip(hdr, row):
                     vals = _expand_hyphenated_values(cell)
@@ -400,7 +223,7 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
                         if canon:
                             parsed[canon] = vals[0]
                 if parsed:
-                    return parsed
+                    return _normalize_dys389(parsed)
 
     # 3. Positional FTDNA order (handles hyphenated multi-copy like 11-14 or 15-15-17-17)
     raw_tokens = [t.strip().strip('"').strip("'") for t in re.split(r"[\s,;]+", text) if t.strip()]
@@ -412,59 +235,79 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
     for marker_name, val in zip(FTDNA_FULL_ORDER, flat_values):
         parsed[marker_name] = val
 
-    return parsed
+    return _normalize_dys389(parsed)
 
 
 def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
-    """Predict top 3 Y-DNA clades from Y-STR repeat counts using weighted stepwise mutation scoring."""
+    """Subclade-level Bayesian stepwise-mutation Y-STR predictor across 92 subclades (A–T).
+    Scores on independent DYS389B = DYS389II - DYS389I with empirical marker variances
+    and slow-hallmark diagnostic weighting (Whit Athey / NevGen style).
+    """
     obs = parse_ystr_input(str_input)
-    if len(obs) < 6:
+    # Count unique physical markers parsed (excluding synthetic DYS389B duplicate)
+    physical_count = sum(1 for k in obs if k != "DYS389B")
+    if physical_count < 6:
         raise ValueError(
-            f"Parsed only {len(obs)} Y-STR markers. Please paste at least 6–12 FTDNA Y-STR values "
+            f"Parsed only {physical_count} Y-STR markers. Please paste at least 6–12 FTDNA Y-STR values "
             "(e.g. Y-12, Y-25, Y-37, Y-67, or Y-111)."
         )
 
+    lib = get_ystr_subclade_library()
+    sigmas: dict[str, float] = lib["marker_sigma"]
+    subclades: list[dict[str, Any]] = lib["subclades"]
+
+    # Determine which independent scoring markers are present in `obs`
+    active_markers = [m for m in SCORING_MARKERS if m in obs]
+    if not active_markers:
+        raise ValueError("None of the parsed markers matched the Y-37 reference panel.")
+
     scored: list[dict[str, Any]] = []
-    for ref in MODAL_HAPLOTYPES:
-        ref_map = dict(zip(FTDNA_Y37_ORDER, ref["values"]))
-        weighted_dist = 0.0
+    for sub in subclades:
+        modal: dict[str, float] = sub["modal"]
+        log_like = 0.0
         raw_step_sum = 0.0
-        matched = 0
+        hallmark_matches = 0
+        hallmark_total = 0
 
-        for marker, obs_val in obs.items():
-            if marker not in ref_map:
+        for m in active_markers:
+            if m not in modal:
                 continue
-            diff = abs(obs_val - ref_map[marker])
-            # Cap extreme single-marker outliers so one rare jump doesn't dominate
-            capped_diff = min(diff, 6.0)
-            w = MARKER_WEIGHTS.get(marker, 1.0)
-            weighted_dist += w * capped_diff
+            diff = abs(obs[m] - modal[m])
+            capped = min(diff, 5.0)
+            sigma = sigmas.get(m, 1.0)
+            z = capped / sigma
+
+            # Combined Laplace + Gaussian stepwise mutation log-likelihood
+            log_like -= z + 0.30 * (z * z)
             raw_step_sum += diff
-            matched += 1
 
-        if matched == 0:
-            continue
+            if m in HALLMARK_MARKERS:
+                hallmark_total += 1
+                if diff < 0.25:
+                    hallmark_matches += 1
+                else:
+                    # Extra diagnostic penalty on slow hallmark marker mismatches
+                    log_like -= 1.4 * min(diff, 3.0)
 
-        # Normalize by matched marker weight so Y-12 and Y-37 have comparable temperature scales
-        log_like = -weighted_dist * (12.0 / max(matched, 1))
-        avg_step = raw_step_sum / matched
+        matched = len(active_markers)
+        avg_step = raw_step_sum / max(matched, 1)
         scored.append(
             {
-                "clade": ref["clade"],
-                "anchor_id": ref["anchor_id"],
+                "clade": sub["clade"],
+                "macro": sub["macro"],
+                "anchor_id": sub["anchor_id"],
+                "ytree_clade": sub["ytree_clade"],
                 "log_like": log_like,
                 "matched_markers": matched,
                 "avg_step_diff": round(avg_step, 3),
+                "hallmark_matches": f"{hallmark_matches}/{hallmark_total}",
             }
         )
 
-    if not scored:
-        raise ValueError("None of the parsed markers matched the Y-37 reference panel.")
-
-    # Calibrated softmax probabilities
+    # Calibrated Bayesian posterior via log-sum-exp softmax
     max_ll = max(s["log_like"] for s in scored)
-    temperature = 0.55
-    exps = [math.exp((s["log_like"] - max_ll) / temperature) for s in scored]
+    temperature = 0.85
+    exps = [math.exp(max(-60.0, (s["log_like"] - max_ll) / temperature)) for s in scored]
     denom = sum(exps) or 1.0
 
     for s, e in zip(scored, exps):
@@ -481,19 +324,23 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
         predictions.append(
             {
                 "clade": item["clade"],
+                "macro_clade": item["macro"],
+                "ytree_clade": item["ytree_clade"],
                 "probability_pct": item["probability_pct"],
                 "matched_markers": item["matched_markers"],
                 "avg_step_diff": item["avg_step_diff"],
+                "hallmark_matches": item["hallmark_matches"],
                 "migration_anchor": anchor,
             }
         )
 
     return {
-        "markers_parsed": len(obs),
+        "markers_parsed": physical_count,
+        "subclades_evaluated": len(subclades),
         "top_predictions": predictions,
         "disclaimer": (
-            "Y-STRs predict major clades statistically; SNP testing (Big Y or raw DNA) "
-            "is required to confirm deep terminal subclades."
+            "Y-STRs predict subclades statistically via stepwise-mutation Bayesian likelihoods; "
+            "SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
         ),
     }
 
@@ -531,9 +378,8 @@ def compare_ystr_profiles(profile_a: str, profile_b: str) -> dict[str, Any]:
         raise ValueError("Both Profile A and Profile B must contain valid Y-STR marker values.")
 
     overlap = [m for m in FTDNA_FULL_ORDER if m in a and m in b]
-    # Include any extra custom markers present in both
     for m in a:
-        if m in b and m not in overlap:
+        if m in b and m not in overlap and m != "DYS389B":
             overlap.append(m)
 
     if not overlap:
@@ -547,7 +393,6 @@ def compare_ystr_profiles(profile_a: str, profile_b: str) -> dict[str, Any]:
         raw_diff = abs(va - vb)
         if raw_diff < 1e-6:
             continue
-        # FTDNA infinite-alleles / multi-copy rule: multi-copy loci cap at 1 step per locus change
         step_cost = 1 if m in MULTICOPY_MEMBER_SET else int(round(raw_diff))
         step_cost = max(step_cost, 1)
         gd += step_cost

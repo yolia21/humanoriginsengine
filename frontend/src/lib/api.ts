@@ -509,14 +509,18 @@ export async function uploadRawDna(
 
 export interface YStrPredictionItem {
   clade: string;
+  macro_clade?: string;
+  ytree_clade?: string;
   probability_pct: number;
   matched_markers: number;
   avg_step_diff: number;
+  hallmark_matches?: string;
   migration_anchor: HaplogroupRecord | null;
 }
 
 export interface YStrPredictResponse {
   markers_parsed: number;
+  subclades_evaluated?: number;
   top_predictions: YStrPredictionItem[];
   disclaimer: string;
 }
