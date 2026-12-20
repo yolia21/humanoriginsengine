@@ -16,6 +16,12 @@ import {
 import G25PcaPlot from "@/components/G25PcaPlot";
 import { exportOriginsCardPng } from "@/lib/exportOriginsCard";
 import {
+  parseG25Rows,
+  solveCustomAdmixture,
+  type AdcPenalty,
+  type VahaduoResult,
+} from "@/lib/vahaduoSolver";
+import {
   computeG25Distance,
   fetchDeepHaplogroupDetail,
   fetchG25Presets,
@@ -148,6 +154,21 @@ export default function DnaPanel({
   const [targetPc, setTargetPc] = useState<{ pc1: number; pc2: number } | null>(
     null
   );
+
+  // Custom G25 Calculator (100% Client-Side Vahaduo Mode)
+  const [g25SubTab, setG25SubTab] = useState<"standard" | "vahaduo">(
+    "standard"
+  );
+  const [vahaduoSources, setVahaduoSources] = useState("");
+  const [vahaduoTarget, setVahaduoTarget] = useState("");
+  const [vahaduoAdc, setVahaduoAdc] = useState<AdcPenalty>(0);
+  const [vahaduoAggregate, setVahaduoAggregate] = useState(true);
+  const [vahaduoResult, setVahaduoResult] = useState<VahaduoResult | null>(
+    null
+  );
+  const [vahaduoError, setVahaduoError] = useState<string | null>(null);
+  const [showVahaduoDistances, setShowVahaduoDistances] = useState(false);
+  const [isLoadingHgPreset, setIsLoadingHgPreset] = useState(false);
   const [internalAncientOrigins, setInternalAncientOrigins] =
     useState<AncientOriginsResult | null>(null);
   const ancientOrigins =
@@ -310,6 +331,64 @@ export default function DnaPanel({
     setG25EraFilter(nextFilter);
     if (g25Input.trim()) {
       handleRunG25(g25Input, activePresetLabel, nextFilter);
+    }
+  };
+
+  const handleSwitchG25SubTab = (next: "standard" | "vahaduo") => {
+    setG25SubTab(next);
+    if (next === "vahaduo" && !vahaduoTarget.trim() && g25Input.trim()) {
+      setVahaduoTarget(g25Input.trim());
+    }
+  };
+
+  const handleLoadHgPanel = async () => {
+    setIsLoadingHgPreset(true);
+    setVahaduoError(null);
+    try {
+      const res = await fetch("/data/g25_hg_farmer.json");
+      if (!res.ok) throw new Error(`Failed to load panel (${res.status})`);
+      const data = (await res.json()) as {
+        entries?: { id: string; coords: number[] }[];
+      };
+      const lines = (data.entries ?? []).map(
+        (e) => `${e.id},${e.coords.join(",")}`
+      );
+      setVahaduoSources(lines.join("\n"));
+    } catch (err) {
+      setVahaduoError(
+        (err as Error).message || "Failed to load Hunter-Gatherer panel."
+      );
+    } finally {
+      setIsLoadingHgPreset(false);
+    }
+  };
+
+  const handleRunVahaduo = () => {
+    setVahaduoError(null);
+    const parsedTargets = parseG25Rows(vahaduoTarget);
+    if (parsedTargets.length === 0) {
+      setVahaduoError(
+        "Please paste a valid Target G25 row (Label followed by 25 comma-separated numbers)."
+      );
+      return;
+    }
+    const parsedSources = parseG25Rows(vahaduoSources);
+    if (parsedSources.length === 0) {
+      setVahaduoError(
+        "Please paste at least 1 valid Source G25 row (or click 'Load Hunter-Gatherer Panel')."
+      );
+      return;
+    }
+    try {
+      const res = solveCustomAdmixture(parsedTargets[0], parsedSources, {
+        adc: vahaduoAdc,
+        aggregate: vahaduoAggregate,
+      });
+      setVahaduoResult(res);
+    } catch (err) {
+      setVahaduoError(
+        (err as Error).message || "Failed to solve custom G25 model."
+      );
     }
   };
 
@@ -892,11 +971,303 @@ export default function DnaPanel({
         </div>
       )}
 
-      {/* Sub-Mode 2: Full 1,872-Pop G25 Euclidean Distance */}
+      {/* Sub-Mode 2: Full 1,872-Pop G25 Euclidean Distance + Custom Vahaduo Mode */}
       {subMode === "g25" && (
         <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
-          {/* Era Filter Toggle: All | Modern | Ancient */}
-          <div>
+          {/* Standard G25 vs Custom (Vahaduo) Sub-Tab Toggle */}
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+            <button
+              type="button"
+              onClick={() => handleSwitchG25SubTab("standard")}
+              className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                g25SubTab === "standard"
+                  ? "bg-[#e879f9]/22 text-[#fae8ff] ring-1 ring-[#e879f9]/50"
+                  : "text-[#9c9789] hover:text-white"
+              }`}
+            >
+              Closest &amp; HG/Farmer
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchG25SubTab("vahaduo")}
+              className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                g25SubTab === "vahaduo"
+                  ? "bg-teal-500/22 text-teal-100 ring-1 ring-teal-400/50"
+                  : "text-[#9c9789] hover:text-white"
+              }`}
+            >
+              Custom (Vahaduo)
+            </button>
+          </div>
+
+          {g25SubTab === "vahaduo" ? (
+            <div className="space-y-3">
+              {/* Source Panel Textarea */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="vahaduo-sources"
+                    className="font-mono text-[10px] uppercase tracking-[0.15em] text-teal-200"
+                  >
+                    Source Panel (CSV)
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isLoadingHgPreset}
+                    onClick={handleLoadHgPanel}
+                    className="rounded-lg border border-teal-400/35 bg-teal-500/15 px-2 py-0.5 font-mono text-[9.5px] text-teal-100 transition hover:bg-teal-500/25 disabled:opacity-50"
+                  >
+                    {isLoadingHgPreset
+                      ? "Loading…"
+                      : "Load Hunter-Gatherer Panel"}
+                  </button>
+                </div>
+                <textarea
+                  id="vahaduo-sources"
+                  rows={5}
+                  value={vahaduoSources}
+                  onChange={(e) => setVahaduoSources(e.target.value)}
+                  placeholder="Paste custom G25 source rows (Label,c1,c2,...,c25) — one per line…"
+                  className="mt-1.5 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[10px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-teal-400/60"
+                />
+              </div>
+
+              {/* Target Textarea */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="vahaduo-target"
+                    className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#f2d699]"
+                  >
+                    Target Row (CSV)
+                  </label>
+                  {g25Input.trim() && vahaduoTarget.trim() !== g25Input.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setVahaduoTarget(g25Input.trim())}
+                      className="font-mono text-[9.5px] text-[#d8b56c] hover:underline"
+                    >
+                      Use Active G25 Input
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  id="vahaduo-target"
+                  rows={2}
+                  value={vahaduoTarget}
+                  onChange={(e) => setVahaduoTarget(e.target.value)}
+                  placeholder="Target_Label,0.0123,-0.0456,..."
+                  className="mt-1.5 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[10px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-[#d8b56c]/60"
+                />
+              </div>
+
+              {/* Controls: ADC Penalty + Aggregate + Run Model */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-[#9c9789]">
+                    ADC Penalty
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-5 gap-0.5">
+                    {(
+                      [
+                        { v: 0, label: "No" },
+                        { v: 0.25, label: "0.25×" },
+                        { v: 0.5, label: "0.5×" },
+                        { v: 1, label: "1×" },
+                        { v: 2, label: "2×" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.v}
+                        type="button"
+                        onClick={() => setVahaduoAdc(opt.v)}
+                        className={`rounded py-1 font-mono text-[9px] transition ${
+                          vahaduoAdc === opt.v
+                            ? "bg-teal-500/25 font-semibold text-teal-100 ring-1 ring-teal-400/50"
+                            : "text-[#9c9789] hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-[#9c9789]">
+                    Aggregate Prefix (:)
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setVahaduoAggregate(true)}
+                      className={`rounded py-1 font-mono text-[9.5px] transition ${
+                        vahaduoAggregate
+                          ? "bg-teal-500/25 font-semibold text-teal-100 ring-1 ring-teal-400/50"
+                          : "text-[#9c9789] hover:text-white"
+                      }`}
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVahaduoAggregate(false)}
+                      className={`rounded py-1 font-mono text-[9.5px] transition ${
+                        !vahaduoAggregate
+                          ? "bg-teal-500/25 font-semibold text-teal-100 ring-1 ring-teal-400/50"
+                          : "text-[#9c9789] hover:text-white"
+                      }`}
+                    >
+                      No
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRunVahaduo}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-teal-400/50 bg-teal-500/20 py-2 text-xs font-semibold text-teal-100 transition hover:bg-teal-500/30"
+              >
+                <Activity className="h-3.5 w-3.5" />
+                <span>Run Model (100% Local)</span>
+              </button>
+
+              {vahaduoError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+                  <span>{vahaduoError}</span>
+                </div>
+              )}
+
+              {vahaduoResult && (
+                <div className="space-y-3">
+                  {/* Fit Distance + Stacked Bar + Ranked Breakdown */}
+                  <div className="rounded-xl border border-teal-400/35 bg-teal-500/[0.06] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-serif text-base font-semibold text-[#f7f2e7]">
+                          {vahaduoResult.targetLabel.replace(/_/g, " ")}
+                        </div>
+                        <div className="font-mono text-[9.5px] text-[#9c9789]">
+                          {vahaduoResult.sourceCount} sources · ADC{" "}
+                          {vahaduoResult.adc === 0
+                            ? "Off"
+                            : `${vahaduoResult.adc}×`}
+                        </div>
+                      </div>
+                      {(() => {
+                        const d = vahaduoResult.fitDistance;
+                        const label =
+                          d < 0.025
+                            ? "Tight Fit"
+                            : d <= 0.045
+                            ? "Good Fit"
+                            : "Moderate Fit";
+                        const cls =
+                          d < 0.025
+                            ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                            : d <= 0.045
+                            ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                            : "border-rose-400/40 bg-rose-500/15 text-rose-200";
+                        return (
+                          <span
+                            className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[9.5px] ${cls}`}
+                          >
+                            Distance: {d.toFixed(4)} · {label}
+                          </span>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Stacked Bar */}
+                    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      {vahaduoResult.components.map((comp) => (
+                        <div
+                          key={`v-stack-${comp.label}`}
+                          title={`${comp.label}: ${comp.percentage.toFixed(1)}%`}
+                          style={{
+                            width: `${comp.percentage}%`,
+                            backgroundColor: comp.color,
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Ranked Component Bars */}
+                    <div className="space-y-1.5">
+                      {vahaduoResult.components.map((comp) => (
+                        <div key={`v-row-${comp.label}`} className="space-y-0.5">
+                          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: comp.color }}
+                              />
+                              <span className="truncate font-medium text-[#f5efe2]">
+                                {comp.label}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-mono text-[11px] font-semibold text-[#f7e6bf]">
+                              {comp.percentage.toFixed(1)}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${Math.min(100, Math.max(2, comp.percentage))}%`,
+                                backgroundColor: comp.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Collapsible Closest Sources (Distance) */}
+                  <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowVahaduoDistances((v) => !v)}
+                      className="flex w-full items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#c5c0b4] hover:text-white"
+                    >
+                      <span>
+                        Closest Sources (Distance ·{" "}
+                        {vahaduoResult.distances.length})
+                      </span>
+                      <span>{showVahaduoDistances ? "Hide ▲" : "Show ▼"}</span>
+                    </button>
+
+                    {showVahaduoDistances && (
+                      <div className="mt-2.5 space-y-1">
+                        {vahaduoResult.distances.slice(0, 15).map((d, idx) => (
+                          <div
+                            key={`vd-${idx}-${d.label}`}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="truncate text-[#e6e2d8]">
+                              <span className="mr-1.5 font-mono text-[9.5px] text-teal-300">
+                                #{idx + 1}
+                              </span>
+                              {d.label.replace(/_/g, " ")}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10.5px] text-[#f5d0fe]">
+                              {d.distance.toFixed(4)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Era Filter Toggle: All | Modern | Ancient */}
+              <div>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#e879f9]">
                 Reference Era Filter
@@ -1234,6 +1605,8 @@ export default function DnaPanel({
                 );
               })}
             </div>
+          )}
+            </>
           )}
         </div>
       )}
