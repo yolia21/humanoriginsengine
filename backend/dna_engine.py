@@ -490,10 +490,15 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
 
     fit_distance = float(np.linalg.norm(A @ w - target))
 
-    # Aggregate weights by parent group_key (e.g. Sub-Saharan_African, Ancient_Ancestral_South_Indian, Australian)
+    # Aggregate weights & weighted (pc1, pc2) by parent group_key
     grouped: dict[str, float] = defaultdict(float)
-    for gkey, weight in zip(group_keys, w):
-        grouped[gkey] += float(weight)
+    grouped_pc1: dict[str, float] = defaultdict(float)
+    grouped_pc2: dict[str, float] = defaultdict(float)
+    for col_idx, (gkey, weight) in enumerate(zip(group_keys, w)):
+        fw = float(weight)
+        grouped[gkey] += fw
+        grouped_pc1[gkey] += fw * float(A[0, col_idx])
+        grouped_pc2[gkey] += fw * float(A[1, col_idx])
 
     # Convert to percentages, drop < 0.4%, re-normalize remaining to sum to 100.0%
     kept = [(gkey, val * 100.0) for gkey, val in grouped.items() if val * 100.0 >= 0.4]
@@ -509,6 +514,9 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
     rounded_items = []
     for gkey, pct in normalized:
         meta = group_meta.get(gkey, {})
+        gw = grouped.get(gkey, 0.0)
+        pc1_val = round(grouped_pc1[gkey] / gw, 5) if gw > 0 else 0.0
+        pc2_val = round(grouped_pc2[gkey] / gw, 5) if gw > 0 else 0.0
         rounded_items.append(
             {
                 "name": meta.get("group") or gkey.replace("_", " "),
@@ -518,6 +526,8 @@ def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str,
                 "lat": meta.get("lat", 0.0),
                 "lon": meta.get("lon", 0.0),
                 "color": meta.get("color", "#d8b56c"),
+                "pc1": pc1_val,
+                "pc2": pc2_val,
             }
         )
 
@@ -559,12 +569,17 @@ def compute_g25_distances(
     populations: list[dict[str, Any]] = idx[norm_filter]
     matrix: np.ndarray = idx[f"{norm_filter}_matrix"]
 
+    target_pc1 = round(float(target_vec[0]), 5)
+    target_pc2 = round(float(target_vec[1]), 5)
+
     if len(populations) == 0:
         return {
             "filter": norm_filter,
             "total_references": 0,
             "total_modern": len(idx["modern"]),
             "total_ancient": len(idx["ancient"]),
+            "target_pc1": target_pc1,
+            "target_pc2": target_pc2,
             "matches": [],
             "ancient_origins": ancient_origins,
         }
@@ -574,7 +589,8 @@ def compute_g25_distances(
 
     top_matches: list[dict[str, Any]] = []
     for i in order:
-        pop = populations[int(i)]
+        idx_i = int(i)
+        pop = populations[idx_i]
         top_matches.append(
             {
                 "name": pop["name"],
@@ -583,7 +599,9 @@ def compute_g25_distances(
                 "coords": pop["coords"],
                 "longitude": pop["longitude"],
                 "latitude": pop["latitude"],
-                "distance": round(float(dists[int(i)]), 5),
+                "distance": round(float(dists[idx_i]), 5),
+                "pc1": round(float(matrix[idx_i, 0]), 5),
+                "pc2": round(float(matrix[idx_i, 1]), 5),
             }
         )
 
@@ -592,6 +610,8 @@ def compute_g25_distances(
         "total_references": len(populations),
         "total_modern": len(idx["modern"]),
         "total_ancient": len(idx["ancient"]),
+        "target_pc1": target_pc1,
+        "target_pc2": target_pc2,
         "matches": top_matches,
         "ancient_origins": ancient_origins,
     }

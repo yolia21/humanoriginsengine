@@ -232,6 +232,8 @@ export interface G25Match {
   latitude: number;
   longitude: number;
   distance: number;
+  pc1?: number;
+  pc2?: number;
 }
 
 export interface AncientOriginComponent {
@@ -242,6 +244,8 @@ export interface AncientOriginComponent {
   lat?: number;
   lon?: number;
   color?: string;
+  pc1?: number;
+  pc2?: number;
 }
 
 export interface AncientOriginsResult {
@@ -255,6 +259,8 @@ export interface G25DistanceResponse {
   total_references: number;
   total_modern: number;
   total_ancient: number;
+  target_pc1?: number;
+  target_pc2?: number;
   matches: G25Match[];
   ancient_origins?: AncientOriginsResult;
 }

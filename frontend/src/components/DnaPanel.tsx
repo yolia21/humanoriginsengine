@@ -12,6 +12,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import G25PcaPlot from "@/components/G25PcaPlot";
 import {
   computeG25Distance,
   fetchDeepHaplogroupDetail,
@@ -142,6 +143,9 @@ export default function DnaPanel({
   );
   const [isComputingG25, setIsComputingG25] = useState(false);
   const [g25Error, setG25Error] = useState<string | null>(null);
+  const [targetPc, setTargetPc] = useState<{ pc1: number; pc2: number } | null>(
+    null
+  );
   const [internalAncientOrigins, setInternalAncientOrigins] =
     useState<AncientOriginsResult | null>(null);
   const ancientOrigins =
@@ -271,6 +275,14 @@ export default function DnaPanel({
       onSetG25Matches(res.matches);
       setG25ActiveRefs(res.total_references);
       setAncientOrigins(res.ancient_origins ?? null);
+      if (
+        typeof res.target_pc1 === "number" &&
+        typeof res.target_pc2 === "number"
+      ) {
+        setTargetPc({ pc1: res.target_pc1, pc2: res.target_pc2 });
+      } else {
+        setTargetPc(null);
+      }
     } catch (err) {
       setG25Error((err as Error).message || "Failed to compute G25 distance.");
     } finally {
@@ -997,6 +1009,16 @@ export default function DnaPanel({
             <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
               {g25Error}
             </div>
+          )}
+
+          {/* 2D G25 PCA Scatter Plot (PC1 x PC2) */}
+          {targetPc && g25Matches.length > 0 && (
+            <G25PcaPlot
+              targetPc1={targetPc.pc1}
+              targetPc2={targetPc.pc2}
+              matches={g25Matches}
+              hgFarmerComponents={ancientOrigins?.components}
+            />
           )}
 
           {/* Hunter-Gatherer & Farmer Ancient Admixture Breakdown (NNLS) */}
