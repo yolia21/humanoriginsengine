@@ -525,7 +525,9 @@ export interface YStrPredictionItem {
 export interface YStrPredictResponse {
   markers_parsed: number;
   corpus_kits_searched?: number;
+  macro_filter?: string | null;
   subclades_evaluated?: number;
+  closest_kit_gd?: number;
   low_confidence?: boolean;
   confidence_note?: string | null;
   top_predictions: YStrPredictionItem[];
@@ -548,12 +550,16 @@ export interface YStrCompareResponse {
 }
 
 export async function predictYStrHaplogroup(
-  strInput: string
+  strInput: string,
+  macroFilter?: string | null
 ): Promise<YStrPredictResponse> {
   const res = await fetch(`${API_BASE_URL}/api/dna/ystr/predict`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ str_input: strInput }),
+    body: JSON.stringify({
+      str_input: strInput,
+      macro_filter: macroFilter || null,
+    }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

@@ -77,6 +77,7 @@ class AnalyzeRequest(BaseModel):
 
 class YStrPredictRequest(BaseModel):
     str_input: str
+    macro_filter: str | None = None
 
 
 class YStrCompareRequest(BaseModel):
@@ -584,7 +585,9 @@ def upload_raw_dna(
 @app.post("/api/dna/ystr/predict")
 def ystr_predict(payload: YStrPredictRequest) -> dict[str, Any]:
     try:
-        return predict_haplogroup_from_strs(payload.str_input)
+        return predict_haplogroup_from_strs(
+            payload.str_input, macro_filter=payload.macro_filter
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

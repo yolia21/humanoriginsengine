@@ -130,7 +130,7 @@ def test_3_rare_small_n_anti_dilution() -> None:
     counts = Counter(clades[r[0]] for r in records)
 
     # 6 real rare (n=1 or n=2) non-European / rare clades directly from ystr_corpus.json.gz
-    rare_targets = ["C-SK997", "C-Z5895", "C-M208", "C-Z44529", "A-M13", "B-BY71691"]
+    rare_targets = ["C-SK997", "C-Z5895", "C-Z44529", "B-BY71691", "Q-BZ642", "Q-L712"]
     for cname in rare_targets:
         assert counts[cname] <= 2, f"Expected rare clade n<=2 for {cname}, got n={counts[cname]}"
         cid = clades.index(cname)
@@ -179,6 +179,36 @@ def test_4_latency_and_ood_guardrail() -> None:
     )
 
 
+def test_5_macro_filter() -> None:
+    sample_str = (
+        "13 24 14 11 11-14 12 12 12 13 13 29 17 9-10 11 11 25 15 19 29 "
+        "15-15-17-17 11 11 19-23 15 15 18 17 36-38 12 12"
+    )
+    for mf, expected_prefix in [("C", "C"), ("G", "G"), ("R", "R"), ("J", "J")]:
+        t0 = time.perf_counter()
+        res = predict_haplogroup_from_strs(sample_str, macro_filter=mf)
+        ms = (time.perf_counter() - t0) * 1000.0
+        assert ms < 100.0, f"Filtered query ({mf}) took {ms:.1f}ms >= 100ms"
+        assert res["macro_filter"] == mf
+        assert len(res["top_predictions"]) >= 1
+        for pred in res["top_predictions"]:
+            assert pred["macro_clade"].startswith(expected_prefix), (
+                f"macro_filter={mf} leaked non-{expected_prefix} clade {pred['clade']} ({pred['macro_clade']})"
+            )
+        top1 = res["top_predictions"][0]
+        print(
+            f"  [OK] macro_filter={mf:<2} -> #1 {top1['clade']:<12} "
+            f"(macro={top1['macro_clade']}, {res['corpus_kits_searched']:,} kits, {ms:.1f}ms)"
+        )
+
+    # Invalid macro filter should raise ValueError cleanly
+    try:
+        predict_haplogroup_from_strs(sample_str, macro_filter="ZZZ")
+        raise AssertionError("Expected ValueError for invalid macro_filter='ZZZ'")
+    except ValueError:
+        print("  [OK] Invalid macro_filter='ZZZ' raises ValueError cleanly")
+
+
 if __name__ == "__main__":
     # Warm up index
     get_ystr_knn_index()
@@ -190,4 +220,6 @@ if __name__ == "__main__":
     test_3_rare_small_n_anti_dilution()
     print("\n=== 4. Latency & OOD Guardrail ===")
     test_4_latency_and_ood_guardrail()
+    print("\n=== 5. Optional Macro-Haplogroup Filter ===")
+    test_5_macro_filter()
     print("\nALL EXHAUSTIVE Y-STR TESTS PASSED!")

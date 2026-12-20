@@ -351,9 +351,13 @@ def parse_ystr_input(raw_text: str) -> dict[str, float]:
     return _normalize_dys389(parsed)
 
 
-def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
-    """Direct vectorized NumPy k-NN Y-STR predictor across all 19,055 real SNP-confirmed FTDNA kits.
+def predict_haplogroup_from_strs(
+    str_input: str,
+    macro_filter: str | None = None,
+) -> dict[str, Any]:
+    """Direct vectorized NumPy k-NN Y-STR predictor across all 27,000+ real SNP-confirmed global kits.
     Eliminates small-n bias: even an n=1 or n=2 rare clade hits #1 effortlessly when STRs match closely.
+    Optionally restricts search to a known macro-haplogroup (e.g., 'C', 'G', 'J', 'R', 'R1a').
     """
     obs = parse_ystr_input(str_input)
     physical_count = sum(1 for k in obs if k != "DYS389B")
@@ -381,18 +385,60 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     macros: list[str] = idx["macros"]
     anchors: list[str] = idx["anchors"]
 
-    # Vectorized overlap & mutation-rate-weighted stepwise distance across all 19,055 kits (< 15 ms)
+    # Optional macro-haplogroup filter (like YClade)
+    norm_filter: str | None = None
+    if macro_filter and macro_filter.strip().upper() not in ("", "ALL", "ANY"):
+        norm_filter = macro_filter.strip().upper()
+
+    allowed_mask: np.ndarray | None = None
+    if norm_filter:
+        matching_macro_ids = [
+            i
+            for i, m in enumerate(macros)
+            if m.upper() == norm_filter or m.upper().startswith(norm_filter)
+        ]
+        if matching_macro_ids:
+            allowed_mask = np.isin(macro_ids, matching_macro_ids)
+        else:
+            matching_clade_ids = [
+                i for i, c in enumerate(clades) if c.upper().startswith(norm_filter)
+            ]
+            if not matching_clade_ids:
+                raise ValueError(
+                    f"No reference Y-STR haplotypes found for macro-haplogroup '{norm_filter}'."
+                )
+            allowed_mask = np.isin(clade_ids, matching_clade_ids)
+
+        kits_searched = int(allowed_mask.sum())
+        if kits_searched == 0:
+            raise ValueError(
+                f"No reference Y-STR haplotypes found for macro-haplogroup '{norm_filter}'."
+            )
+    else:
+        kits_searched = int(idx["total_kits"])
+
+    # Vectorized overlap & mutation-rate-weighted stepwise distance across all kits (< 20 ms)
     overlap = valid_mask & obs_present  # (N, 37) bool
     overlap_counts = overlap.sum(axis=1)  # (N,)
-    min_overlap = max(6, int(0.65 * n_obs))
+    min_overlap = min(8, n_obs)
 
     abs_diff = np.abs(mat - obs_vec) * overlap  # (N, 37) int16
     capped_diff = np.minimum(abs_diff, 6).astype(np.float32)
 
     weighted_num = capped_diff @ WEIGHT_VEC  # (N,)
-    weighted_den = np.maximum(overlap.astype(np.float32) @ WEIGHT_VEC, 1e-6)
-    w_dist = weighted_num / weighted_den  # (N,)
-    w_dist = np.where(overlap_counts >= min_overlap, w_dist, 999.0)
+    weighted_den = overlap.astype(np.float32) @ WEIGHT_VEC  # (N,)
+    obs_total_weight = float(np.maximum(obs_present.astype(np.float32) @ WEIGHT_VEC, 1e-6))
+    missing_weight = np.maximum(obs_total_weight - weighted_den, 0.0)
+    # Missing-marker marginalization: unobserved markers on shorter academic panels (8-17 STRs)
+    # are imputed at a conservative prior step difference (0.45) so they never beat a close
+    # 37-marker match by coincidence, yet still win when no close 37-marker kit exists (e.g. C-M356, F-M89).
+    missing_prior = 0.45
+    w_dist = (weighted_num + missing_weight * missing_prior) / obs_total_weight
+
+    valid_kit_mask = overlap_counts >= min_overlap
+    if allowed_mask is not None:
+        valid_kit_mask = valid_kit_mask & allowed_mask
+    w_dist = np.where(valid_kit_mask, w_dist, 999.0)
 
     # Select top-K nearest real kits in O(N) via argpartition to gather all competitive clades
     k_pool = min(200, mat.shape[0])
@@ -493,7 +539,7 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
 
     confidence_note = (
         f"Low confidence (closest kit GD = {global_closest_gd}, avg Δ = {best_avg_step_overall:.2f}): "
-        "this haplotype's exact subclade may be rare or unrepresented in the 19,055-kit corpus. "
+        f"this haplotype's exact subclade may be rare or unrepresented in the {kits_searched:,}-kit corpus. "
         "SNP testing (Big Y or raw DNA) is recommended."
         if low_confidence
         else None
@@ -501,14 +547,16 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
 
     return {
         "markers_parsed": physical_count,
-        "corpus_kits_searched": idx["total_kits"],
+        "corpus_kits_searched": kits_searched,
+        "macro_filter": norm_filter,
         "closest_kit_gd": global_closest_gd,
         "low_confidence": low_confidence,
         "confidence_note": confidence_note,
         "top_predictions": predictions,
         "disclaimer": (
-            f"Per-clade minimum Genetic Distance matching across {idx['total_kits']:,} SNP-confirmed public FTDNA haplotypes "
-            "(zero class-size bias); SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
+            f"Per-clade minimum Genetic Distance matching across {kits_searched:,} SNP-confirmed global Y-STR haplotypes"
+            + (f" (filtered to macro-haplogroup {norm_filter})" if norm_filter else "")
+            + " (zero class-size bias); SNP testing (Big Y or raw DNA) is required to confirm deep terminal branches."
         ),
     }
 

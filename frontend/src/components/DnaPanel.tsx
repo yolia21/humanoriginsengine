@@ -144,6 +144,7 @@ export default function DnaPanel({
     "predict"
   );
   const [ystrInput, setYstrInput] = useState("");
+  const [ystrMacroFilter, setYstrMacroFilter] = useState<string>("");
   const [isPredictingYstr, setIsPredictingYstr] = useState(false);
   const [ystrPredictResult, setYstrPredictResult] =
     useState<YStrPredictResponse | null>(null);
@@ -453,7 +454,10 @@ export default function DnaPanel({
     setIsPredictingYstr(true);
     setYstrError(null);
     try {
-      const res = await predictYStrHaplogroup(ystrInput);
+      const res = await predictYStrHaplogroup(
+        ystrInput,
+        ystrMacroFilter || null
+      );
       setYstrPredictResult(res);
     } catch (err) {
       setYstrError((err as Error).message || "Failed to predict haplogroup.");
@@ -1172,6 +1176,46 @@ export default function DnaPanel({
                   placeholder="e.g. 13 24 14 11 11-14 12 12 12 13 13 29 17 9-10 11 11 25 15 19 29 15-15-17-17… or DYS393=13, DYS390=24…"
                   className="mt-1.5 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[11px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-[#e879f9]/60"
                 />
+
+                <div className="mt-2">
+                  <label
+                    htmlFor="ystr-macro-filter"
+                    className="block font-mono text-[9.5px] uppercase tracking-[0.13em] text-[#9c9789]"
+                  >
+                    Already know a macro-haplogroup? (Optional)
+                  </label>
+                  <select
+                    id="ystr-macro-filter"
+                    value={ystrMacroFilter}
+                    onChange={(e) => setYstrMacroFilter(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-white/12 bg-[#16151b] px-2.5 py-1.5 font-mono text-[11px] text-[#f5efe2] outline-none focus:border-[#e879f9]/60"
+                  >
+                    <option value="">All Haplogroups</option>
+                    {[
+                      "A",
+                      "B",
+                      "C",
+                      "D",
+                      "E",
+                      "F",
+                      "G",
+                      "H",
+                      "I",
+                      "J",
+                      "L",
+                      "N",
+                      "O",
+                      "Q",
+                      "R",
+                      "T",
+                    ].map((m) => (
+                      <option key={m} value={m}>
+                        Haplogroup {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <button
                   type="button"
                   disabled={isPredictingYstr || !ystrInput.trim()}
