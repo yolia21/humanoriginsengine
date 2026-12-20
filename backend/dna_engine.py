@@ -1377,11 +1377,13 @@ def call_ydna_modern(
 
         candidate_idxs: list[int] = []
         if pos > 0 and pos in primary_pos_map:
-            candidate_idxs = primary_pos_map[pos]
-        elif m_low in by_rsid:
-            candidate_idxs = by_rsid[m_low]
-        elif m_up in by_name:
-            candidate_idxs = by_name[m_up]
+            candidate_idxs.extend(primary_pos_map[pos])
+        if m_low in by_rsid:
+            for r_idx in by_rsid[m_low]:
+                if r_idx not in candidate_idxs:
+                    candidate_idxs.append(r_idx)
+        if not candidate_idxs and m_up in by_name:
+            candidate_idxs.extend(by_name[m_up])
 
         if not candidate_idxs:
             continue
@@ -1412,6 +1414,7 @@ def call_ydna_modern(
                 "derived": der,
                 "observed": obs_base,
                 "rsid": marker_id if m_low.startswith("rs") else tree_rsid,
+                "is_strand_ambiguous": frozenset({anc, der}) in AMBIGUOUS_STRAND_PAIRS,
             }
             if polarity == "POSITIVE":
                 own_pos[clade].append(snp_rec)
@@ -1440,29 +1443,48 @@ def call_ydna_modern(
             continue
 
         path_pos = 0
-        path_neg = 0
+        non_ambig_neg_penalty = 0.0
+        ambig_neg_penalty = 0.0
         contradicted_ancestors = 0
 
-        for anc in anc_chain:
+        for anc_idx, anc in enumerate(anc_chain):
             a_pos = len(own_pos.get(anc, []))
-            a_neg = len(own_neg.get(anc, []))
+            a_neg_list = own_neg.get(anc, [])
+            a_non_ambig_neg = sum(
+                1 for s in a_neg_list if not s.get("is_strand_ambiguous", False)
+            )
+            a_ambig_neg = len(a_neg_list) - a_non_ambig_neg
+
             path_pos += a_pos
-            path_neg += a_neg
-            # If a strict ancestor clade tested NEGATIVE (>=1 negative, 0 positive),
-            # penalize heavily so a single noisy downstream SNP never hijacks a ruled-out trunk.
-            if anc != clade and a_pos == 0 and a_neg >= 1:
-                contradicted_ancestors += 1
+            # Strand-ambiguous A/T and C/G probes (e.g. M356 C->G, Z3552 T->A) can appear
+            # inverted on consumer microarrays; penalize them lightly so they never block
+            # confirmed deep descent from C1b -> C-Z5899 or G1 -> G1a/G1a1.
+            ambig_neg_penalty += a_ambig_neg * 0.75
+
+            if a_pos >= 1:
+                # Clade itself has positive confirmation: cap single-probe noise penalty
+                non_ambig_neg_penalty += min(a_non_ambig_neg, 1) * 1.5 + max(0, a_non_ambig_neg - 1) * 4.0
+            else:
+                non_ambig_neg_penalty += a_non_ambig_neg * 4.0
+                # Contradicted strict ancestor veto:
+                # - Major macro-trunks (depth <= 8, e.g. J, R, G, C, E, I) veto on >=1 non-ambiguous negative
+                # - Deep intermediate nodes (depth > 8) require >=2 non-ambiguous negatives to veto,
+                #   preventing a single microarray artifact from stalling descent at C1b or G1.
+                if anc != clade:
+                    if (anc_idx <= 7 and a_non_ambig_neg >= 1) or a_non_ambig_neg >= 2:
+                        contradicted_ancestors += 1
 
         depth = len(anc_chain)
         clade_pos = len(clade_pos_list)
         down_pos = downstream_pos_count.get(clade, 0)
 
         score = (
-            (path_pos * 3.0)
-            - (path_neg * 5.0)
-            - (contradicted_ancestors * 15.0)
-            + (depth * 0.25)
-            + (clade_pos * 0.5)
+            (path_pos * 4.5)
+            - non_ambig_neg_penalty
+            - ambig_neg_penalty
+            - (contradicted_ancestors * 14.0)
+            + (depth * 0.40)
+            + (clade_pos * 0.75)
             + (min(down_pos, 3) * 0.1)
         )
 

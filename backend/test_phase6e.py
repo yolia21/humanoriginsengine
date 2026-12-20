@@ -93,6 +93,30 @@ def test_streaming_200k_gvcf() -> None:
         )
         print(f"  [OK] Raw DNA .txt ({build}) verified -> {res_raw['ydna']['terminal_haplogroup']}")
 
+    # Regression: GRCh37 raw DNA with C1b (+Z16480) + strand-flipped M356 (C->G probe artifact) + Z5899+ MUST reach C-Z5899!
+    c_reg_lines = ["# 23andMe raw data\n", "# rsid\tchromosome\tposition\tgenotype\n"]
+    for sname, use_der in [("M130", True), ("F3393", True), ("Z16480", True), ("M356", False), ("Z5899", True)]:
+        row = snps[by_name[sname][0]]
+        allele = row[3] if use_der else row[2]
+        c_reg_lines.append(f"{row[6] or sname}\tY\t{row[4]}\t{allele}\n")
+    res_c_reg = parse_raw_dna_fileobj(io.BytesIO("".join(c_reg_lines).encode("utf-8")), "raw_c_z5899_grch37.txt", sex="male")
+    assert res_c_reg["ydna"]["terminal_haplogroup"] == "C-Z5899", (
+        f"GRCh37 C-Z5899 with strand-flipped M356 stalled at {res_c_reg['ydna']['terminal_haplogroup']}"
+    )
+    print(f"  [OK] GRCh37 C-Z5899 regression (with C/G M356 artifact) -> {res_c_reg['ydna']['terminal_haplogroup']}")
+
+    # Regression: GRCh37 raw DNA with G1 (+Z3308) + G1a (+CTS11562, -Z3552 A/T artifact) + G1a1 (+P20) MUST reach G1a1!
+    g_reg_lines = ["# 23andMe raw data\n", "# rsid\tchromosome\tposition\tgenotype\n"]
+    for sname, use_der in [("M201", True), ("Z3308", True), ("CTS11562", True), ("Z3552", False), ("P20", True)]:
+        row = snps[by_name[sname][0]]
+        allele = row[3] if use_der else row[2]
+        g_reg_lines.append(f"{row[6] or sname}\tY\t{row[4]}\t{allele}\n")
+    res_g_reg = parse_raw_dna_fileobj(io.BytesIO("".join(g_reg_lines).encode("utf-8")), "raw_g1a1_grch37.txt", sex="male")
+    assert res_g_reg["ydna"]["terminal_haplogroup"] == "G1a1", (
+        f"GRCh37 G1a1 with strand-flipped Z3552 stalled at {res_g_reg['ydna']['terminal_haplogroup']}"
+    )
+    print(f"  [OK] GRCh37 G1a1 regression (with A/T Z3552 artifact) -> {res_g_reg['ydna']['terminal_haplogroup']}")
+
 
 def test_real_public_ftdna_haplotypes_a_to_t() -> None:
     lib = get_ystr_subclade_library()
