@@ -43,6 +43,8 @@ class SurnameRecord(Base):
     origin_lat = Column(Float, nullable=True)
     linguistic_roots = Column(Text, nullable=True)
     historical_context = Column(Text, nullable=True)
+    native_script = Column(String(256), nullable=True)
+    evolution_notes = Column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_surnames_search_country", "search_key", "country_code"),

@@ -33,6 +33,8 @@ export interface SurnameResult {
   origin_lat?: number | null;
   linguistic_roots?: string | null;
   historical_context?: string | null;
+  native_script?: string | null;
+  evolution_notes?: string | null;
   custom_lng?: number | null;
   custom_lat?: number | null;
   is_ai_inferred?: boolean;
@@ -46,8 +48,11 @@ export interface SurnameAiRegion {
 
 export interface SurnameAiLookupResponse {
   surname: string;
+  native_script: string | null;
+  script_name: string | null;
   likely_origins: string;
   linguistic_roots: string;
+  evolution: string;
   historical_context: string;
   primary_regions: SurnameAiRegion[];
 }

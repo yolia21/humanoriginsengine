@@ -454,16 +454,29 @@ def synthesize_origins_brief(
 SURNAME_AI_SYSTEM_INSTRUCTION = (
     "You are a historical onomastics and linguistic scholar for The Human Origins Engine. "
     "Analyze the requested surname carefully using established philological, regional, and historical knowledge. "
-    "Clearly distinguish well-attested etymological and regional origins from plausible hypotheses when a name is rare or polygenetic. "
+    "Accurately resolve well-known global, South Asian, Middle Eastern, European, African, and East Asian surnames. "
+    "HONESTY RULE: If a surname is genuinely obscure, invented, or unverified in historical onomastics, you MUST "
+    "explicitly state 'Origin Unknown' in likely_origins, set native_script to null and script_name to null, and "
+    "NEVER hallucinate a fake etymology or fabricated tribal/regional origin. "
     "Return STRICT JSON matching the requested schema with keys: "
-    "surname (string), likely_origins (string, 1-2 sentences), linguistic_roots (string, 1-2 sentences), "
-    "historical_context (string, 2-3 sentences), and primary_regions (array of 1 to 4 objects with "
-    "name (string), lng (number, longitude -180..180), and lat (number, latitude -90..90))."
+    "surname (string), "
+    "native_script (string or null: how the surname is written in its primary ethnic/linguistic script(s), e.g., "
+    "'김 (金)' for Kim, 'محمد' for Muhammad, 'Παπαδόπουλος' for Papadopoulos, 'पटेल / પટેલ' for Patel; "
+    "set to null if the surname is natively Latin-script or genuinely unknown), "
+    "script_name (string or null: name of the script(s), e.g., 'Hangul / Hanja', 'Arabic', 'Greek', 'Arabic / Gujarati', "
+    "or null when native_script is null), "
+    "likely_origins (string, 1-2 sentences, or 'Origin Unknown' if unverified), "
+    "linguistic_roots (string, 1-2 sentences), "
+    "evolution (string, concise 2-3 sentence timeline of the surname's etymological root, patronymic/toponymic/occupational "
+    "formation, and historical dispersal), "
+    "historical_context (string, 2-3 sentences), and "
+    "primary_regions (array of 1 to 4 objects with name (string), lng (number, -180..180), and lat (number, -90..90); "
+    "may be empty [] if Origin Unknown)."
 )
 
 
 def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
-    """Infer surname origins, linguistic roots, historical context, and primary geographic coordinates via Gemini."""
+    """Infer surname origins, native script, etymological evolution, and primary geographic coordinates via Gemini."""
     clean_name = raw_surname.strip()
     display_name = clean_name.title() if clean_name.isupper() or clean_name.islower() else clean_name
 
@@ -476,9 +489,9 @@ def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
 
         client = genai.Client(api_key=api_key)
         prompt = (
-            f"Analyze the surname '{display_name}' and return JSON with fields: "
-            "surname, likely_origins, linguistic_roots, historical_context, "
-            "and primary_regions ([{name, lng, lat}])."
+            f"Analyze the surname '{display_name}' and return STRICT JSON with fields: "
+            "surname, native_script, script_name, likely_origins, linguistic_roots, "
+            "evolution, historical_context, and primary_regions ([{name, lng, lat}])."
         )
         candidate_models = list(dict.fromkeys([primary_model, "gemini-2.5-flash"]))
         for model_name in candidate_models:
@@ -489,7 +502,7 @@ def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
                     config=types.GenerateContentConfig(
                         system_instruction=SURNAME_AI_SYSTEM_INSTRUCTION,
                         response_mime_type="application/json",
-                        temperature=0.25,
+                        temperature=0.2,
                     ),
                 )
                 raw_text = (response.text or "").strip()
@@ -511,23 +524,58 @@ def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
                     except (TypeError, ValueError):
                         continue
 
-                if not regions_out:
-                    regions_out = [{"name": "Mediterranean & Eurasia", "lng": 28.9, "lat": 41.0}]
+                likely_origins_val = str(
+                    parsed.get("likely_origins")
+                    or (
+                        f"Regional family name associated with {', '.join(r['name'] for r in regions_out)}."
+                        if regions_out
+                        else "Origin Unknown"
+                    )
+                ).strip()
+
+                raw_script = parsed.get("native_script")
+                native_script_val = (
+                    str(raw_script).strip()
+                    if isinstance(raw_script, str) and raw_script.strip() and raw_script.strip().lower() != "null"
+                    else None
+                )
+                raw_script_name = parsed.get("script_name")
+                script_name_val = (
+                    str(raw_script_name).strip()
+                    if native_script_val
+                    and isinstance(raw_script_name, str)
+                    and raw_script_name.strip()
+                    and raw_script_name.strip().lower() != "null"
+                    else None
+                )
+
+                # Enforce Honesty Rule consistency if Gemini returned Origin Unknown
+                if likely_origins_val.lower().startswith("origin unknown"):
+                    native_script_val = None
+                    script_name_val = None
+
+                evolution_val = str(
+                    parsed.get("evolution")
+                    or parsed.get("historical_context")
+                    or f"Etymological evolution for '{display_name}' is not conclusively attested in indexed onomastic records."
+                ).strip()
+
+                historical_ctx_val = str(
+                    parsed.get("historical_context")
+                    or evolution_val
+                ).strip()
 
                 return {
                     "surname": str(parsed.get("surname") or display_name),
-                    "likely_origins": str(
-                        parsed.get("likely_origins")
-                        or f"Regional family name associated with {', '.join(r['name'] for r in regions_out)}."
-                    ),
+                    "native_script": native_script_val,
+                    "script_name": script_name_val,
+                    "likely_origins": likely_origins_val,
                     "linguistic_roots": str(
                         parsed.get("linguistic_roots")
                         or "Morphological structure points to regional patronymic, toponymic, or occupational naming traditions."
                     ),
-                    "historical_context": str(
-                        parsed.get("historical_context")
-                        or f"'{display_name}' does not appear above the reporting threshold in the indexed 75-country or 2010 US Census tables, indicating a localized, diasporic, or orthographically variant lineage."
-                    ),
+                    "evolution": evolution_val,
+                    "historical_context": historical_ctx_val,
                     "primary_regions": regions_out[:4],
                 }
             except Exception as exc:
@@ -536,18 +584,19 @@ def lookup_surname_with_ai(raw_surname: str) -> dict[str, Any]:
     # Deterministic fallback when GEMINI_API_KEY is not set
     return {
         "surname": display_name,
-        "likely_origins": (
-            f"'{display_name}' is an uncommon or localized surname absent from the top national registry "
-            "and 2010 US Census thresholds (≥100 bearers)."
-        ),
+        "native_script": None,
+        "script_name": None,
+        "likely_origins": "Origin Unknown — live AI philological analysis unavailable.",
         "linguistic_roots": (
             "Configure GEMINI_API_KEY in backend/.env to enable live philological and morphological root inference."
+        ),
+        "evolution": (
+            "Surnames absent from indexed national registries often reflect localized toponyms, "
+            "regional transliteration variants, or smaller historical clan lineages."
         ),
         "historical_context": (
             "Surnames below national census frequency cutoffs typically reflect micro-regional toponyms, "
             "recent transliteration variants, or small historical clan lineages."
         ),
-        "primary_regions": [
-            {"name": "Western & Central Eurasia", "lng": 29.0, "lat": 41.0}
-        ],
+        "primary_regions": [],
     }

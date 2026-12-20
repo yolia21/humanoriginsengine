@@ -159,6 +159,8 @@ def _serialize_surname(r: SurnameRecord) -> dict[str, Any]:
         "custom_lat": r.origin_lat,
         "linguistic_roots": r.linguistic_roots,
         "historical_context": r.historical_context,
+        "native_script": r.native_script,
+        "evolution_notes": r.evolution_notes,
     }
 
 

@@ -108,6 +108,8 @@ def _empty_origin_fields() -> dict[str, Any]:
         "origin_lat": None,
         "linguistic_roots": None,
         "historical_context": None,
+        "native_script": None,
+        "evolution_notes": None,
     }
 
 
@@ -164,6 +166,8 @@ def load_classified_surnames() -> tuple[list[dict[str, Any]], dict[str, int]]:
                     "origin_lat": parse_float(row.get("origin_lat")),
                     "linguistic_roots": (row.get("linguistic_roots") or "").strip() or None,
                     "historical_context": (row.get("historical_context") or "").strip() or None,
+                    "native_script": (row.get("native_script") or "").strip() or None,
+                    "evolution_notes": (row.get("evolution_notes") or "").strip() or None,
                 }
                 dedup_map[(f"ORIGIN:{cc}", norm_key)] = rec
                 exact_origin_by_key[norm_key] = rec
@@ -335,6 +339,8 @@ def load_classified_surnames() -> tuple[list[dict[str, Any]], dict[str, int]]:
                     "origin_lat": None,
                     "linguistic_roots": None,
                     "historical_context": None,
+                    "native_script": None,
+                    "evolution_notes": None,
                 }
 
     return list(dedup_map.values()), stats

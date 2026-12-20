@@ -169,6 +169,20 @@ export function SurnameSearchPanel({
             </span>
           </div>
 
+          {aiResult.native_script && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d8b56c]/30 bg-black/30 px-3 py-2">
+              <span
+                dir="auto"
+                className="text-base font-medium tracking-wide text-[#fff2d1]"
+              >
+                {aiResult.native_script}
+              </span>
+              <span className="rounded-full border border-white/12 bg-white/[0.06] px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-[#c5c0b4]">
+                {aiResult.script_name || "Native Script"}
+              </span>
+            </div>
+          )}
+
           <div>
             <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
               Likely Origins
@@ -187,14 +201,28 @@ export function SurnameSearchPanel({
             </p>
           </div>
 
-          <div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
-              Historical Context
+          {aiResult.evolution && (
+            <div className="rounded-xl border border-white/10 bg-black/25 px-2.5 py-2">
+              <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+                Etymology &amp; Evolution
+              </div>
+              <p className="mt-0.5 leading-relaxed text-[#dcd7cc]">
+                {aiResult.evolution}
+              </p>
             </div>
-            <p className="mt-0.5 leading-relaxed text-[#c5c0b4]">
-              {aiResult.historical_context}
-            </p>
-          </div>
+          )}
+
+          {aiResult.historical_context &&
+            aiResult.historical_context !== aiResult.evolution && (
+              <div>
+                <div className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#d8b56c]">
+                  Historical Context
+                </div>
+                <p className="mt-0.5 leading-relaxed text-[#c5c0b4]">
+                  {aiResult.historical_context}
+                </p>
+              </div>
+            )}
 
           {aiResult.primary_regions.length > 0 && (
             <div className="pt-1">
@@ -461,8 +489,22 @@ export function SurnameSearchPanel({
                         )}
                       </div>
 
+                      {item.native_script && (
+                        <div className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-black/30 px-2.5 py-1">
+                          <span
+                            dir="auto"
+                            className="text-sm font-medium tracking-wide text-[#f7f2e7]"
+                          >
+                            {item.native_script}
+                          </span>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-emerald-300/80">
+                            Native Script
+                          </span>
+                        </div>
+                      )}
+
                       {isCuratedOrigin && item.linguistic_roots && (
-                        <div className="mt-1 text-[11px] leading-snug text-[#d4cfc4]">
+                        <div className="mt-1.5 text-[11px] leading-snug text-[#d4cfc4]">
                           <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-300/90">
                             Roots:{" "}
                           </span>
@@ -470,11 +512,22 @@ export function SurnameSearchPanel({
                         </div>
                       )}
 
-                      {isCuratedOrigin && item.historical_context && (
-                        <div className="mt-0.5 text-[10.5px] leading-relaxed text-[#a5a093]">
-                          {item.historical_context}
+                      {item.evolution_notes && (
+                        <div className="mt-1.5 rounded-lg border border-white/[0.08] bg-black/25 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-[#c5c0b4]">
+                          <span className="font-mono text-[8.5px] uppercase tracking-wider text-[#d8b56c]">
+                            Etymology &amp; Evolution:{" "}
+                          </span>
+                          {item.evolution_notes}
                         </div>
                       )}
+
+                      {isCuratedOrigin &&
+                        item.historical_context &&
+                        !item.evolution_notes && (
+                          <div className="mt-0.5 text-[10.5px] leading-relaxed text-[#a5a093]">
+                            {item.historical_context}
+                          </div>
+                        )}
 
                       {item.us_census_count != null && (
                         <div className="mt-1 truncate font-mono text-[10px] text-[#9c9789]">
