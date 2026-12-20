@@ -55,8 +55,10 @@ const DNA_ORIGIN_HALO_LAYER_ID = "dna-origin-halo";
 const DNA_ORIGIN_CIRCLE_LAYER_ID = "dna-origin-circle";
 
 const G25_SOURCE_ID = "g25-proximity-points";
+const G25_HEATMAP_LAYER_ID = "g25-proximity-heatmap";
 const G25_HALO_LAYER_ID = "g25-proximity-halo";
 const G25_CIRCLE_LAYER_ID = "g25-proximity-circle";
+const G25_LABEL_LAYER_ID = "g25-proximity-labels";
 
 const EMPIRE_PALETTE = [
   { fill: "#c9964c", stroke: "#ebd09c" },
@@ -156,6 +158,9 @@ export default function AtlasMap({
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipInfo | null>(null);
+  const [g25DisplayMode, setG25DisplayMode] = useState<"heatmap" | "pins">(
+    "heatmap"
+  );
 
   // 1. Named historical empire polygons
   const styledEmpires = useMemo<EmpireFeatureCollection>(() => {
@@ -403,7 +408,7 @@ export default function AtlasMap({
     };
   }, [selectedHaplogroup]);
 
-  // 5. G25 Genetic Proximity Circles OR Hunter-Gatherer & Farmer Homelands
+  // 5. G25 Genetic Distance Heatmap & Proximity Circles OR Hunter-Gatherer & Farmer Homelands
   const g25GeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
     if (hgFarmerComponents.length > 0) {
       return {
@@ -429,6 +434,7 @@ export default function AtlasMap({
                 era: c.category || "Ancient",
                 region: `${c.percentage.toFixed(1)}% · ${c.category || "Ancestral Component"}`,
                 distance: `${c.percentage.toFixed(1)}%`,
+                closeness: weight,
                 haloColor: c.color || "#d8b56c",
                 coreColor: c.color || "#f5e1b3",
                 haloRadius: 14 + weight * 22,
@@ -443,14 +449,22 @@ export default function AtlasMap({
     if (g25Matches.length === 0) {
       return { type: "FeatureCollection", features: [] };
     }
-    const maxDist = Math.max(...g25Matches.map((m) => m.distance), 0.15);
-    const minDist = Math.min(...g25Matches.map((m) => m.distance));
-    const span = Math.max(maxDist - minDist, 0.01);
 
     return {
       type: "FeatureCollection",
       features: g25Matches.map((m, idx) => {
-        const closeness = 1 - (m.distance - minDist) / span; // 1 = closest, 0 = farthest
+        const t = Math.max(0, Math.min(1, 1 - (m.distance - 0.015) / 0.11));
+        const closeness = Math.pow(t, 1.35);
+        const dotColor =
+          closeness >= 0.82
+            ? "#fecaca"
+            : closeness >= 0.62
+            ? "#ef4444"
+            : closeness >= 0.38
+            ? "#f59e0b"
+            : closeness >= 0.15
+            ? "#8b5cf6"
+            : "#3b82f6";
         return {
           type: "Feature",
           geometry: { type: "Point", coordinates: [m.longitude, m.latitude] },
@@ -460,11 +474,12 @@ export default function AtlasMap({
             era: m.era,
             region: m.region,
             distance: m.distance.toFixed(4),
-            haloColor: "#e879f9",
-            coreColor: "#f0abfc",
-            haloRadius: 12 + closeness * 16,
-            coreRadius: 4.5 + closeness * 4.5,
-            opacity: 0.35 + closeness * 0.6,
+            closeness,
+            haloColor: dotColor,
+            coreColor: dotColor,
+            haloRadius: 10 + closeness * 16,
+            coreRadius: 3.8 + closeness * 3.4,
+            opacity: 0.65 + closeness * 0.35,
           },
         };
       }),
@@ -832,10 +847,68 @@ export default function AtlasMap({
         },
       });
 
-      // --- G25 Genetic Proximity Circles (Phase 3) ---
+      // --- G25 Genetic Distance Heatmap, Interactive Dots & Top-6 Labels ---
       map.addSource(G25_SOURCE_ID, {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: G25_HEATMAP_LAYER_ID,
+        type: "heatmap",
+        source: G25_SOURCE_ID,
+        paint: {
+          "heatmap-weight": ["coalesce", ["get", "closeness"], 0],
+          "heatmap-intensity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            2,
+            1.0,
+            5,
+            1.35,
+            8,
+            1.65,
+          ],
+          "heatmap-radius": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            2,
+            26,
+            5,
+            52,
+            8,
+            82,
+          ],
+          "heatmap-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            2,
+            0.82,
+            5,
+            0.7,
+            8,
+            0.55,
+          ],
+          "heatmap-color": [
+            "interpolate",
+            ["linear"],
+            ["heatmap-density"],
+            0.0,
+            "rgba(15, 23, 42, 0)",
+            0.15,
+            "rgba(59, 130, 246, 0.35)",
+            0.38,
+            "rgba(139, 92, 246, 0.55)",
+            0.62,
+            "rgba(245, 158, 11, 0.75)",
+            0.82,
+            "rgba(239, 68, 68, 0.88)",
+            1.0,
+            "rgba(254, 202, 202, 0.95)",
+          ],
+        },
       });
       map.addLayer({
         id: G25_HALO_LAYER_ID,
@@ -844,7 +917,7 @@ export default function AtlasMap({
         paint: {
           "circle-radius": ["get", "haloRadius"],
           "circle-color": ["coalesce", ["get", "haloColor"], "#e879f9"],
-          "circle-opacity": ["*", ["get", "opacity"], 0.35],
+          "circle-opacity": ["*", ["get", "opacity"], 0.32],
           "circle-blur": 0.5,
         },
       });
@@ -856,8 +929,28 @@ export default function AtlasMap({
           "circle-radius": ["get", "coreRadius"],
           "circle-color": ["coalesce", ["get", "coreColor"], "#f0abfc"],
           "circle-opacity": ["get", "opacity"],
-          "circle-stroke-color": "#0b0e15",
-          "circle-stroke-width": 1.6,
+          "circle-stroke-color": "rgba(11, 17, 32, 0.85)",
+          "circle-stroke-width": 1.5,
+        },
+      });
+      map.addLayer({
+        id: G25_LABEL_LAYER_ID,
+        type: "symbol",
+        source: G25_SOURCE_ID,
+        filter: ["<=", ["get", "rank"], 6],
+        layout: {
+          "text-field": ["get", "name"],
+          "text-size": 11,
+          "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
+          "text-offset": [0, 1.15],
+          "text-anchor": "top",
+          "text-allow-overlap": false,
+          "text-optional": true,
+        },
+        paint: {
+          "text-color": "#f8fafc",
+          "text-halo-color": "#0b1120",
+          "text-halo-width": 1.5,
         },
       });
 
@@ -1102,7 +1195,31 @@ export default function AtlasMap({
     }
   }, [dnaArcGeoJson, dnaArrowsGeoJson, dnaOriginGeoJson, selectedHaplogroup, mapLoaded]);
 
-  // Sync G25 Proximity Circles or HG/Farmer Homelands + Fit Bounds
+  // Sync G25 Heatmap / Pins visibility
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+    const isHeatmapActive =
+      g25Matches.length > 0 &&
+      hgFarmerComponents.length === 0 &&
+      g25DisplayMode === "heatmap";
+    if (map.getLayer(G25_HEATMAP_LAYER_ID)) {
+      map.setLayoutProperty(
+        G25_HEATMAP_LAYER_ID,
+        "visibility",
+        isHeatmapActive ? "visible" : "none"
+      );
+    }
+    if (map.getLayer(G25_HALO_LAYER_ID)) {
+      map.setLayoutProperty(
+        G25_HALO_LAYER_ID,
+        "visibility",
+        isHeatmapActive ? "none" : "visible"
+      );
+    }
+  }, [g25DisplayMode, g25Matches.length, hgFarmerComponents.length, mapLoaded]);
+
+  // Sync G25 Proximity Circles or HG/Farmer Homelands + Fit Bounds (Top 15)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
@@ -1124,18 +1241,18 @@ export default function AtlasMap({
         for (const pt of pts) bounds.extend(pt);
         map.fitBounds(bounds, {
           padding: { top: 80, bottom: 90, left: 80, right: 80 },
-          maxZoom: 4.2,
+          maxZoom: 4.5,
           duration: 1100,
         });
       }
     } else if (g25Matches.length > 0) {
-      const top = g25Matches.slice(0, 6);
+      const top = g25Matches.slice(0, 15);
       const first: [number, number] = [top[0].longitude, top[0].latitude];
       const bounds = new maplibregl.LngLatBounds(first, first);
       for (const m of top) bounds.extend([m.longitude, m.latitude]);
       map.fitBounds(bounds, {
-        padding: { top: 80, bottom: 90, left: 80, right: 80 },
-        maxZoom: 4.5,
+        padding: { top: 85, bottom: 105, left: 85, right: 85 },
+        maxZoom: 6,
         duration: 1100,
       });
     }
@@ -1324,6 +1441,57 @@ export default function AtlasMap({
           </div>
         )}
       </div>
+
+      {/* Top-Right Glassmorphic Heatmap | Pins Toggle (G25 Closest Populations) */}
+      {g25Matches.length > 0 && hgFarmerComponents.length === 0 && (
+        <div className="absolute right-14 top-3 z-20 flex items-center gap-0.5 rounded-full border border-white/15 bg-slate-950/75 p-0.5 shadow-xl backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setG25DisplayMode("heatmap")}
+            className={`rounded-full px-3 py-1 font-mono text-[10px] uppercase tracking-wider transition ${
+              g25DisplayMode === "heatmap"
+                ? "bg-amber-500/25 font-semibold text-amber-100 ring-1 ring-amber-400/50"
+                : "text-slate-300 hover:text-white"
+            }`}
+          >
+            Heatmap
+          </button>
+          <button
+            type="button"
+            onClick={() => setG25DisplayMode("pins")}
+            className={`rounded-full px-3 py-1 font-mono text-[10px] uppercase tracking-wider transition ${
+              g25DisplayMode === "pins"
+                ? "bg-teal-500/25 font-semibold text-teal-100 ring-1 ring-teal-400/50"
+                : "text-slate-300 hover:text-white"
+            }`}
+          >
+            Pins
+          </button>
+        </div>
+      )}
+
+      {/* Bottom-Left Translucent Dark-Glass Thermal Legend */}
+      {g25Matches.length > 0 &&
+        hgFarmerComponents.length === 0 &&
+        g25DisplayMode === "heatmap" && (
+          <div className="pointer-events-none absolute bottom-4 left-4 z-20 w-56 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-2.5 shadow-2xl backdrop-blur-md">
+            <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-200">
+              Genetic Distance Heatmap
+            </div>
+            <div
+              className="mt-1.5 h-2 w-full rounded-full"
+              style={{
+                background:
+                  "linear-gradient(90deg, rgba(254,202,202,0.95) 0%, rgba(239,68,68,0.9) 25%, rgba(245,158,11,0.85) 50%, rgba(139,92,246,0.75) 75%, rgba(59,130,246,0.6) 100%)",
+              }}
+            />
+            <div className="mt-1 flex items-center justify-between font-mono text-[8.5px] text-slate-400">
+              <span>Closest (&lt;0.02)</span>
+              <span>Moderate (0.05)</span>
+              <span>Distant (0.12+)</span>
+            </div>
+          </div>
+        )}
     </div>
   );
 }

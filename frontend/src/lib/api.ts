@@ -489,12 +489,13 @@ export async function fetchG25Presets(): Promise<G25PresetsResponse> {
 
 export async function computeG25Distance(
   coordinates: string | number[],
-  filter: G25EraFilter = "all"
+  filter: G25EraFilter = "all",
+  topN = 30
 ): Promise<G25DistanceResponse> {
   const res = await fetch(`${API_BASE_URL}/api/dna/g25`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ coordinates, filter }),
+    body: JSON.stringify({ coordinates, filter, top_n: topN }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
