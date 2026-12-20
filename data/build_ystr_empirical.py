@@ -82,16 +82,21 @@ MARKER_MIN_SIGMA: dict[str, float] = {
 # Each rule matches real SNP-confirmed kits in corpus.gz!
 CLADE_SPECS: list[dict[str, Any]] = [
     # --- A ---
-    {"clade": "A1b1b2b (A-M13)", "macro": "A", "anchor_id": "A", "ytree_clade": "A1b1b2b", "macro_req": "A", "any_snps": ["M13", "L419"]},
+    {"clade": "A1b1b2b (A-M13 / PH856)", "macro": "A", "anchor_id": "A", "ytree_clade": "A1b1b2b", "macro_req": "A", "any_snps": ["PH856"]},
+    {"clade": "A1b1b2b (A-M13 / BY1807)", "macro": "A", "anchor_id": "A", "ytree_clade": "A1b1b2b", "macro_req": "A", "any_snps": ["BY1807"]},
+    {"clade": "A1b1b2b (A-M13 Other)", "macro": "A", "anchor_id": "A", "ytree_clade": "A1b1b2b", "macro_req": "A", "any_snps": ["M13", "L419"], "exclude_snps": ["PH856", "BY1807"]},
     # --- B ---
     {"clade": "B2a (B-M150)", "macro": "B", "anchor_id": "B", "ytree_clade": "B2a", "macro_req": "B", "any_snps": ["M150", "M152"]},
-    {"clade": "B (Other / B2b)", "macro": "B", "anchor_id": "B", "ytree_clade": "B", "macro_req": "B", "exclude_snps": ["M150"]},
-    # --- C ---
+    {"clade": "B (B-V83 / B2b)", "macro": "B", "anchor_id": "B", "ytree_clade": "B2b", "macro_req": "B", "any_snps": ["V83", "M236", "PF4284"], "exclude_snps": ["M150"]},
+    # --- C (C1a2, C1b1a1, C1b2a, C2a, C2b) ---
+    {"clade": "C1a2 (C-V222 / European Paleolithic)", "macro": "C", "anchor_id": "C1a", "ytree_clade": "C1a2", "macro_req": "C", "any_snps": ["V222"]},
     {"clade": "C1b1a1 (C-M356 / Z5895)", "macro": "C", "anchor_id": "C1b", "ytree_clade": "C1b1a1a", "macro_req": "C", "any_snps": ["Z5895", "SK997", "M356", "Z5899", "F1370"], "upstream_lineage": ["C", "C1", "C1b", "C1b1a1 (C-M356)", "C-Z5899"]},
-    {"clade": "C-SK1000 (Downstream C-Z5899)", "macro": "C", "anchor_id": "C1b", "ytree_clade": "C1b1a1a2", "macro_req": "C", "any_snps": ["SK997", "Z5895"], "upstream_lineage": ["C-Z5899", "C-Z12335", "C-SK994", "C-SK989", "C-SK1000"]},
-    {"clade": "C2 (C-M217)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2", "macro_req": "C", "any_snps": ["M217"], "exclude_snps": ["F4006", "F1918", "P39"]},
+    {"clade": "C1b2a (C-M38 / M208 Oceania)", "macro": "C", "anchor_id": "C1b", "ytree_clade": "C1b2a", "macro_req": "C", "any_snps": ["M38", "M208"]},
     {"clade": "C2a (C-F4006 / F1918 Steppe)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2a", "macro_req": "C", "any_snps": ["F4006", "F1918"]},
-    {"clade": "C2a1a1 (C-P39)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2a1a1", "macro_req": "C", "any_snps": ["P39"]},
+    {"clade": "C2a (C-F3830 / M86 Mongolia & Siberia)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2a", "macro_req": "C", "any_snps": ["F3830", "M86"]},
+    {"clade": "C2a1a1 (C-P39 / North America)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2a1a1", "macro_req": "C", "any_snps": ["P39"]},
+    {"clade": "C2b (C-CTS2657 / CTS10923 East Asia)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2b", "macro_req": "C", "any_snps": ["CTS2657", "CTS10923"]},
+    {"clade": "C2 (C-M217 Other)", "macro": "C", "anchor_id": "C2", "ytree_clade": "C2", "macro_req": "C", "any_snps": ["M217"], "exclude_snps": ["F4006", "F1918", "F3830", "M86", "P39", "CTS2657", "CTS10923"]},
     # --- D ---
     {"clade": "D1a (D-M174)", "macro": "D", "anchor_id": "D", "ytree_clade": "D1a", "macro_req": "D", "any_snps": ["M174"]},
     # --- E ---
@@ -102,15 +107,17 @@ CLADE_SPECS: list[dict[str, Any]] = [
     {"clade": "E1b1b-M123 / M34 (Levant)", "macro": "E", "anchor_id": "E1b1b", "ytree_clade": "E1b1b1b2a1", "macro_req": "E", "any_snps": ["M123", "M34"]},
     {"clade": "E1b1b-L795 (Caucasus / West Asia)", "macro": "E", "anchor_id": "E1b1b", "ytree_clade": "E1b1b1", "macro_req": "E", "any_snps": ["L795"]},
     {"clade": "E1b1b-M35 (Other)", "macro": "E", "anchor_id": "E1b1b", "ytree_clade": "E1b1b1", "macro_req": "E", "any_snps": ["M35"], "exclude_snps": ["M81", "V13", "V22", "M123", "M34", "L795"]},
-    # --- G ---
-    {"clade": "G1 (G-CTS11562 / M285)", "macro": "G", "anchor_id": "G1", "ytree_clade": "G1a", "macro_req": "G", "any_snps": ["G1", "CTS11562", "M285", "M342", "BY1124"]},
+    # --- G (G1 subclades + G2a subclades) ---
+    {"clade": "G1a (G-Z3353 / Kazakh & Steppe)", "macro": "G", "anchor_id": "G1", "ytree_clade": "G1a", "macro_req": "G", "any_snps": ["Z3353"]},
+    {"clade": "G1a (G-GG265 / BY1124 West Asia)", "macro": "G", "anchor_id": "G1", "ytree_clade": "G1a", "macro_req": "G", "any_snps": ["GG265"]},
+    {"clade": "G1 (G-CTS11562 / M285 Other)", "macro": "G", "anchor_id": "G1", "ytree_clade": "G1", "macro_req": "G", "any_snps": ["G1", "CTS11562", "M285", "M342", "BY1124"], "exclude_snps": ["Z3353", "GG265"]},
     {"clade": "G2a1 (G-FGC7535 / Caucasus)", "macro": "G", "anchor_id": "G2a", "ytree_clade": "G2a1", "macro_req": "G", "any_snps": ["G2a1", "Z6554"]},
     {"clade": "G2a2b1 (G-M406 / Anatolia)", "macro": "G", "anchor_id": "G2a", "ytree_clade": "G2a2b1", "macro_req": "G", "any_snps": ["M406"]},
     {"clade": "G2a2b2a (G-P303 / L140 Europe)", "macro": "G", "anchor_id": "G2a", "ytree_clade": "G2a2b2a", "macro_req": "G", "any_snps": ["P303", "L140"]},
     {"clade": "G2a (G-P15 / L30 Other)", "macro": "G", "anchor_id": "G2a", "ytree_clade": "G2a", "macro_req": "G", "any_snps": ["P15", "L30"], "exclude_snps": ["G2a1", "Z6554", "M406", "P303", "L140"]},
     # --- H ---
     {"clade": "H1a1 (H-M82 / South Asia)", "macro": "H", "anchor_id": "H1", "ytree_clade": "H1a1", "macro_req": "H", "any_snps": ["M82"]},
-    {"clade": "H1a (H-M52 / M69)", "macro": "H", "anchor_id": "H1", "ytree_clade": "H1a", "macro_req": "H", "any_snps": ["M52", "M69"], "exclude_snps": ["M82"]},
+    {"clade": "H1a (H-M52 / Z19008)", "macro": "H", "anchor_id": "H1", "ytree_clade": "H1a", "macro_req": "H", "any_snps": ["M52", "Z19008", "M69"], "exclude_snps": ["M82"]},
     {"clade": "H2 (H-P96 / M2867 Europe)", "macro": "H", "anchor_id": "H", "ytree_clade": "H2", "macro_req": "H", "any_snps": ["M2867", "P96"]},
     # --- I ---
     {"clade": "I1 (I-M253 / DF29 Nordic)", "macro": "I", "anchor_id": "I1", "ytree_clade": "I1", "macro_req": "I", "any_snps": ["M253", "DF29"]},
@@ -130,7 +137,8 @@ CLADE_SPECS: list[dict[str, Any]] = [
     # --- L ---
     {"clade": "L1a1 (L-M27 / South India & Gujarat)", "macro": "L", "anchor_id": "L1", "ytree_clade": "L1a1", "macro_req": "L", "any_snps": ["M27"]},
     {"clade": "L1a2 (L-M357 / Indus & Punjab)", "macro": "L", "anchor_id": "L1", "ytree_clade": "L1a2", "macro_req": "L", "any_snps": ["M357"]},
-    {"clade": "L1b (L-M317 / Caucasus & West Asia)", "macro": "L", "anchor_id": "L", "ytree_clade": "L1b", "macro_req": "L", "any_snps": ["M317"]},
+    {"clade": "L1b (L-M317 / M349 Caucasus & West Asia)", "macro": "L", "anchor_id": "L", "ytree_clade": "L1b", "macro_req": "L", "any_snps": ["M317", "M349"]},
+    {"clade": "L-L595 (Mediterranean / Basal L)", "macro": "L", "anchor_id": "L", "ytree_clade": "L", "macro_req": "L", "any_snps": ["L595"]},
     # --- N ---
     {"clade": "N1a1-L550 (Baltic / Scandinavian)", "macro": "N", "anchor_id": "N1", "ytree_clade": "N1a1a1a1a", "macro_req": "N", "any_snps": ["L550"]},
     {"clade": "N1a1 (N-Tat / M178 Uralic & Siberian)", "macro": "N", "anchor_id": "N1", "ytree_clade": "N1a1", "macro_req": "N", "any_snps": ["Tat", "M178"], "exclude_snps": ["L550"]},
@@ -157,11 +165,13 @@ CLADE_SPECS: list[dict[str, Any]] = [
     {"clade": "R1b-Z2103 (Yamnaya / Eastern R1b)", "macro": "R1b", "anchor_id": "R1b", "ytree_clade": "R1b1a1b1b", "macro_req": "R", "any_snps": ["Z2103"]},
     {"clade": "R1b-M269 / P312 (Western Europe Other)", "macro": "R1b", "anchor_id": "R1b", "ytree_clade": "R1b1a1b", "macro_req": "R", "any_snps": ["M269", "P312"], "exclude_snps": ["U106", "L21", "DF27", "U152", "Z2103"]},
     # --- R2 ---
-    {"clade": "R2a (R-M124 / South & Central Asia)", "macro": "R2", "anchor_id": "R2", "ytree_clade": "R2a", "macro_req": "R", "any_snps": ["M124"]},
+    {"clade": "R2a (R-V3714 / SK2153 South Asia)", "macro": "R2", "anchor_id": "R2", "ytree_clade": "R2a", "macro_req": "R", "any_snps": ["V3714", "SK2153"]},
+    {"clade": "R2a (R-M124 / F1092 Other)", "macro": "R2", "anchor_id": "R2", "ytree_clade": "R2a", "macro_req": "R", "any_snps": ["M124", "F1092"], "exclude_snps": ["V3714", "SK2153"]},
     # --- T ---
     {"clade": "T1a1a (T-L208 / Horn of Africa & Arabia)", "macro": "T", "anchor_id": "T", "ytree_clade": "T1a1a", "macro_req": "T", "any_snps": ["L208"]},
     {"clade": "T1a2 (T-L131 / Mediterranean & Europe)", "macro": "T", "anchor_id": "T", "ytree_clade": "T1a2", "macro_req": "T", "any_snps": ["L131"]},
-    {"clade": "T1a (T-M70 Other)", "macro": "T", "anchor_id": "T", "ytree_clade": "T1a", "macro_req": "T", "any_snps": ["M70"], "exclude_snps": ["L208", "L131"]},
+    {"clade": "T1a1 (T-L446 / Y6055 West Asia)", "macro": "T", "anchor_id": "T", "ytree_clade": "T1a1", "macro_req": "T", "any_snps": ["L446", "Y6055"]},
+    {"clade": "T1a (T-M70 Other)", "macro": "T", "anchor_id": "T", "ytree_clade": "T1a", "macro_req": "T", "any_snps": ["M70"], "exclude_snps": ["L208", "L131", "L446", "Y6055"]},
 ]
 
 
@@ -356,6 +366,14 @@ def main() -> None:
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"[ok] Wrote {len(compiled_subclades)} empirical subclades ({OUT_PATH.stat().st_size:,} bytes) to {OUT_PATH}")
+    print("\nIncluded C* clades:")
+    for c in compiled_subclades:
+        if c["macro"] == "C":
+            print(f"  - {c['clade']} (n={c['sample_size']})")
+    print("Included G* clades:")
+    for c in compiled_subclades:
+        if c["macro"] == "G":
+            print(f"  - {c['clade']} (n={c['sample_size']})")
 
     # Save held-out real test cases to a tiny reference JSON for test_phase6e.py
     test_out = ROOT_DIR / "data" / "dna" / "ystr_heldout_public_tests.json"

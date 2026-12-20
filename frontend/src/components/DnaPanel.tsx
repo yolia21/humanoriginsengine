@@ -1188,6 +1188,14 @@ export default function DnaPanel({
                     </span>
                   </div>
 
+                  {ystrPredictResult.low_confidence &&
+                    ystrPredictResult.confidence_note && (
+                      <div className="flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-2 text-[11px] leading-relaxed text-amber-100">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <span>{ystrPredictResult.confidence_note}</span>
+                      </div>
+                    )}
+
                   <div className="space-y-2">
                     {ystrPredictResult.top_predictions.map((pred, idx) => (
                       <button

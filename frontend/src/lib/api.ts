@@ -522,6 +522,8 @@ export interface YStrPredictionItem {
 export interface YStrPredictResponse {
   markers_parsed: number;
   subclades_evaluated?: number;
+  low_confidence?: boolean;
+  confidence_note?: string | null;
   top_predictions: YStrPredictionItem[];
   disclaimer: string;
 }

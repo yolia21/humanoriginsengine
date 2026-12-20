@@ -394,16 +394,38 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     if not scored:
         raise ValueError("Unable to score Y-STR profile against reference library.")
 
-    # True Naive Bayes posterior via log-sum-exp softmax
-    max_ll = max(s["log_like"] for s in scored)
-    exps = [math.exp(max(-60.0, s["log_like"] - max_ll)) for s in scored]
+    # Sort by raw log-likelihood first to inspect best-fit distance (Out-of-Distribution sanity check)
+    scored.sort(key=lambda x: (-x["log_like"], x["avg_step_diff"]))
+    best_avg_step = scored[0]["avg_step_diff"]
+    low_confidence = best_avg_step > 0.70
+
+    # Out-of-Distribution temperature dampening: never hallucinate 90%+ confidence when avg_step_diff > 0.70
+    if low_confidence:
+        temperature = 1.0 + (best_avg_step - 0.65) * 6.0
+    else:
+        temperature = 1.0
+
+    max_ll = scored[0]["log_like"]
+    exps = [math.exp(max(-60.0, (s["log_like"] - max_ll) / temperature)) for s in scored]
     denom = sum(exps) or 1.0
 
     for s, e in zip(scored, exps):
-        s["probability_pct"] = round((e / denom) * 100.0, 1)
+        prob_pct = (e / denom) * 100.0
+        # Apply soft confidence ceiling when avg_step_diff > 0.70 so poor matches stay realistic
+        if low_confidence and s is scored[0]:
+            max_cap = max(35.0, 82.0 - (best_avg_step - 0.70) * 90.0)
+            prob_pct = min(prob_pct, max_cap)
+        s["probability_pct"] = round(prob_pct, 1)
 
     scored.sort(key=lambda x: (-x["probability_pct"], -x["log_like"], x["avg_step_diff"]))
     top3 = scored[:3]
+
+    confidence_note = (
+        f"Low confidence (avg Δ = {best_avg_step:.2f} > 0.70): this haplotype's exact subclade may be "
+        "rare or unrepresented in the reference panel. SNP testing (Big Y or raw DNA) is recommended."
+        if low_confidence
+        else None
+    )
 
     predictions: list[dict[str, Any]] = []
     for item in top3:
@@ -428,6 +450,8 @@ def predict_haplogroup_from_strs(str_input: str) -> dict[str, Any]:
     return {
         "markers_parsed": physical_count,
         "subclades_evaluated": len(subclades),
+        "low_confidence": low_confidence,
+        "confidence_note": confidence_note,
         "top_predictions": predictions,
         "disclaimer": (
             "Empirical Naive Bayes prediction trained on 19,055 SNP-confirmed public FTDNA haplotypes; "

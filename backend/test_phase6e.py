@@ -95,6 +95,26 @@ def test_real_public_ftdna_haplotypes_a_to_t() -> None:
 
     print(f"  [OK] {passed}/{len(heldout)} REAL held-out public FTDNA haplotypes (A–T) predicted accurately at #1!")
 
+    # Verify real C1b (C-SK997) public FTDNA kit predicts C1b1a1 at #1
+    c1b_kit = "13 24 16 10 13-16 11 13 12 12 11 29 18 8-9 11 11 25 15 20 30 13-14-16-17 11 11 19-21 15 14 17 17 35-38 12 10"
+    res_c1b = predict_haplogroup_from_strs(c1b_kit)
+    top_c1b = res_c1b["top_predictions"][0]
+    assert "C1b" in top_c1b["clade"], f"Expected C1b at #1 for real C-SK997 kit, got {top_c1b['clade']}"
+    print(f"  [OK] Real C1b (C-SK997) kit -> #1 {top_c1b['clade']} ({top_c1b['probability_pct']}%, avg Δ={top_c1b['avg_step_diff']})")
+
+    # Verify Out-of-Distribution / Distance Sanity Check (avg Δ > 0.70 => low_confidence=True, never >= 85%)
+    ood_profile = "16 27 18 13 18-21 13 18 15 15 16 34 21 11-12 13 13 28 18 24 35 18-19-20-21 14 14 23-25 19 19 22 22 41-44 15 14"
+    res_ood = predict_haplogroup_from_strs(ood_profile)
+    assert res_ood["low_confidence"] is True, f"Expected low_confidence=True for OOD profile, got {res_ood}"
+    assert res_ood["confidence_note"], "Expected non-empty confidence_note for OOD profile"
+    assert res_ood["top_predictions"][0]["probability_pct"] < 85.0, (
+        f"OOD profile should never report >=85% confidence, got {res_ood['top_predictions'][0]['probability_pct']}%"
+    )
+    print(
+        f"  [OK] OOD Sanity Check (avg Δ={res_ood['top_predictions'][0]['avg_step_diff']}) -> "
+        f"low_confidence={res_ood['low_confidence']}, prob={res_ood['top_predictions'][0]['probability_pct']}%"
+    )
+
 
 if __name__ == "__main__":
     print("=== Phase 6E Test 1: Streaming 200,000-line Big Y gVCF ===")
