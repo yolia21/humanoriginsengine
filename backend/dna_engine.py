@@ -555,29 +555,51 @@ def compute_g25_distances(
 
 
 def _extract_dna_text(content_bytes: bytes, filename: str) -> tuple[str, str]:
-    is_zip = filename.lower().endswith(".zip") or content_bytes[:4] == b"PK\x03\x04"
-    if not is_zip:
-        return content_bytes.decode("utf-8-sig", errors="ignore"), filename
+    low_name = filename.lower()
+    if low_name.endswith(".bam") or low_name.endswith(".cram"):
+        raise ValueError(
+            "BAM/CRAM alignment files are too large for web upload. "
+            "Please upload your Big Y VCF (.vcf / .vcf.gz) or FTDNA CSV SNP export instead."
+        )
 
-    try:
-        with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
-            candidates = [
-                info
-                for info in zf.infolist()
-                if not info.is_dir()
-                and not info.filename.startswith("__MACOSX/")
-                and not Path(info.filename).name.startswith("._")
-                and Path(info.filename).suffix.lower() in (".txt", ".csv", ".tsv", "")
-            ]
-            if not candidates:
-                raise ValueError(
-                    "ZIP archive does not contain a readable .txt, .csv, or .tsv raw DNA file."
-                )
-            chosen = max(candidates, key=lambda info: info.file_size)
-            raw = zf.read(chosen.filename)
-            return raw.decode("utf-8-sig", errors="ignore"), Path(chosen.filename).name
-    except zipfile.BadZipFile as exc:
-        raise ValueError("Uploaded .zip archive is corrupted or unreadable.") from exc
+    is_zip = low_name.endswith(".zip") or content_bytes[:4] == b"PK\x03\x04"
+    if is_zip:
+        try:
+            with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+                candidates = [
+                    info
+                    for info in zf.infolist()
+                    if not info.is_dir()
+                    and not info.filename.startswith("__MACOSX/")
+                    and not Path(info.filename).name.startswith("._")
+                    and Path(info.filename).suffix.lower()
+                    in (".txt", ".csv", ".tsv", ".vcf", ".gz", "")
+                ]
+                if not candidates:
+                    raise ValueError(
+                        "ZIP archive does not contain a readable .txt, .csv, .tsv, or .vcf raw DNA file."
+                    )
+                chosen = max(candidates, key=lambda info: info.file_size)
+                inner_bytes = zf.read(chosen.filename)
+                inner_name = Path(chosen.filename).name
+                if inner_name.lower().endswith(".gz") or inner_bytes[:2] == b"\x1f\x8b":
+                    inner_bytes = gzip.decompress(inner_bytes)
+                    if inner_name.lower().endswith(".gz"):
+                        inner_name = inner_name[:-3]
+                return inner_bytes.decode("utf-8-sig", errors="ignore"), inner_name
+        except zipfile.BadZipFile as exc:
+            raise ValueError("Uploaded .zip archive is corrupted or unreadable.") from exc
+
+    is_gz = low_name.endswith(".gz") or content_bytes[:2] == b"\x1f\x8b"
+    if is_gz:
+        try:
+            raw = gzip.decompress(content_bytes)
+        except OSError as exc:
+            raise ValueError("Uploaded .gz archive is corrupted or unreadable.") from exc
+        inner_name = filename[:-3] if low_name.endswith(".gz") else filename
+        return raw.decode("utf-8-sig", errors="ignore"), inner_name
+
+    return content_bytes.decode("utf-8-sig", errors="ignore"), filename
 
 
 def normalize_chromosome(raw_chrom: str) -> str:
@@ -615,11 +637,264 @@ def normalize_genotype(raw_geno: str, is_haploid: bool) -> str | None:
     return g
 
 
+def _looks_like_vcf(text: str, filename: str) -> bool:
+    if filename.lower().endswith(".vcf"):
+        return True
+    for line in io.StringIO(text):
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("##fileformat=VCF") or s.startswith("#CHROM\tPOS"):
+            return True
+        if not s.startswith("#"):
+            return False
+    return False
+
+
+def parse_bigy_vcf(text: str, filename: str) -> dict[str, Any]:
+    """Parse Big Y / WGS VCF (.vcf / .vcf.gz) for Y-DNA calls and private/novel variants."""
+    build_hint: str | None = None
+    y_entries: list[tuple[str, int, str]] = []
+    mt_rows: dict[int, tuple[str, str]] = {}
+    derived_alt_snps: list[tuple[int, str, str]] = []
+    total_valid = 0
+
+    for line in io.StringIO(text):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("##"):
+            low = stripped.lower()
+            if "reference=" in low or "contig=" in low:
+                if "grch38" in low or "hg38" in low or "57227415" in low:
+                    build_hint = "GRCh38"
+                elif "grch37" in low or "hg19" in low or "59373566" in low:
+                    build_hint = "GRCh37"
+            continue
+        if stripped.startswith("#"):
+            continue
+
+        parts = stripped.split("\t")
+        if len(parts) < 8:
+            continue
+
+        chrom = normalize_chromosome(parts[0])
+        if chrom not in ("Y", "MT"):
+            continue
+
+        try:
+            pos = int(parts[1])
+        except ValueError:
+            continue
+        if pos <= 0:
+            continue
+
+        marker_id = parts[2].strip() if parts[2].strip() != "." else f"chr{chrom}:{pos}"
+        ref = parts[3].strip().upper()
+        alt_field = parts[4].strip().upper()
+        filt = parts[6].strip().upper()
+
+        if filt not in ("PASS", ".", ""):
+            continue
+
+        # Parse sample genotype GT (default to derived ALT if 8-col sites-only VCF)
+        gt_raw = "1"
+        if len(parts) >= 10:
+            fmt_cols = parts[8].split(":")
+            sample_cols = parts[9].split(":")
+            gt_idx = fmt_cols.index("GT") if "GT" in fmt_cols else 0
+            if gt_idx >= len(sample_cols):
+                continue
+            gt_raw = sample_cols[gt_idx].strip()
+
+        if not gt_raw or gt_raw in (".", "./.", ".|."):
+            continue
+
+        alleles = re.split(r"[/|]", gt_raw)
+        valid_alleles = [a for a in alleles if a not in ("", ".")]
+        if not valid_alleles:
+            continue
+
+        called_base: str | None = None
+        is_derived_alt = False
+        alts = [a.strip() for a in alt_field.split(",")]
+
+        if all(a == "0" for a in valid_alleles):
+            if len(ref) == 1 and ref in VALID_NUCLEOTIDES:
+                called_base = ref
+        elif all(a == valid_alleles[0] and a.isdigit() and int(a) >= 1 for a in valid_alleles):
+            alt_idx = int(valid_alleles[0]) - 1
+            if 0 <= alt_idx < len(alts):
+                alt_base = alts[alt_idx]
+                if len(ref) == 1 and len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
+                    called_base = alt_base
+                    is_derived_alt = True
+
+        if called_base is None:
+            continue
+
+        total_valid += 1
+        if chrom == "Y":
+            y_entries.append((marker_id, pos, called_base))
+            if is_derived_alt and ref in VALID_NUCLEOTIDES and called_base != ref:
+                derived_alt_snps.append((pos, ref, called_base))
+        elif chrom == "MT" and 1 <= pos <= 16569:
+            mt_rows[pos] = (marker_id, called_base)
+
+    return {
+        "filename": filename,
+        "resolved_filename": filename,
+        "detected_format": "Big Y VCF",
+        "total_snps_scanned": total_valid,
+        "y_entries": y_entries,
+        "mt_rows": mt_rows,
+        "is_bigy": True,
+        "build_hint": build_hint,
+        "derived_alt_snps": derived_alt_snps,
+    }
+
+
+_SNP_SIGN_TOKEN_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.]{1,20})([+-])$")
+
+
+def _try_parse_ftdna_snp_csv(text: str, filename: str) -> dict[str, Any] | None:
+    """Detect and parse FTDNA Big Y CSV SNP exports OR simple SNP+/SNP- lists."""
+    lines = [ln.strip() for ln in io.StringIO(text) if ln.strip() and not ln.strip().startswith("#")]
+    if not lines:
+        return None
+
+    # Pattern A: FTDNA Big Y CSV with header containing Name/SNP + Call/Derived/Result
+    first_sep = "\t" if "\t" in lines[0] else ","
+    header_cols = [c.strip().strip('"').strip("'").lower() for c in lines[0].split(first_sep)]
+    has_ftdna_header = (
+        len(header_cols) >= 2
+        and any(c in ("name", "snp", "snp name", "marker") for c in header_cols)
+        and any(c in ("call", "derived", "ancestral", "result", "value", "status") for c in header_cols)
+        and not any(c in ("chromosome", "chr", "allele1") for c in header_cols)
+    )
+
+    yt = get_modern_ytree_index()
+    snps_table: list[list[Any]] = yt["snps"]
+    by_name: dict[str, list[int]] = yt["by_name"]
+
+    y_entries: list[tuple[str, int, str]] = []
+    is_bigy = False
+
+    def _emit_named_snp(snp_name: str, is_positive: bool, explicit_pos: int = 0, explicit_base: str | None = None) -> bool:
+        up = snp_name.strip().upper()
+        if explicit_base and explicit_base in VALID_NUCLEOTIDES:
+            y_entries.append((snp_name.strip(), max(explicit_pos, 0), explicit_base))
+            return True
+        idxs = by_name.get(up)
+        if not idxs:
+            return False
+        row = snps_table[idxs[0]]
+        _sname, _clade, anc, der, pos19, pos38, _rsid = row
+        chosen_base = der if is_positive else anc
+        chosen_pos = explicit_pos if explicit_pos > 0 else (pos38 if pos38 > 0 else pos19)
+        y_entries.append((snp_name.strip(), max(chosen_pos, 0), chosen_base))
+        return True
+
+    if has_ftdna_header:
+        is_bigy = True
+        name_i = next((i for i, c in enumerate(header_cols) if c in ("name", "snp", "snp name", "marker")), 0)
+        pos_i = next((i for i, c in enumerate(header_cols) if "pos" in c or "build" in c), -1)
+        der_i = next((i for i, c in enumerate(header_cols) if c == "derived"), -1)
+        anc_i = next((i for i, c in enumerate(header_cols) if c == "ancestral"), -1)
+        call_i = next((i for i, c in enumerate(header_cols) if c in ("call", "result", "value", "status")), -1)
+
+        for ln in lines[1:]:
+            cols = [c.strip().strip('"').strip("'") for c in ln.split(first_sep)]
+            if name_i >= len(cols):
+                continue
+            raw_snp = cols[name_i]
+            if not raw_snp:
+                continue
+
+            # Handle SNP+ / SNP- inside Name column
+            m_tok = _SNP_SIGN_TOKEN_RE.match(raw_snp)
+            if m_tok:
+                _emit_named_snp(m_tok.group(1), m_tok.group(2) == "+")
+                continue
+
+            pos_val = 0
+            if pos_i >= 0 and pos_i < len(cols):
+                try:
+                    pos_val = int(cols[pos_i].replace(",", ""))
+                except ValueError:
+                    pos_val = 0
+
+            call_val = cols[call_i].strip().upper() if (call_i >= 0 and call_i < len(cols)) else ""
+            der_val = cols[der_i].strip().upper() if (der_i >= 0 and der_i < len(cols)) else ""
+            anc_val = cols[anc_i].strip().upper() if (anc_i >= 0 and anc_i < len(cols)) else ""
+
+            if call_val in ("+", "POSITIVE", "DERIVED", "DER", "YES", "TRUE", "1"):
+                base = der_val if der_val in VALID_NUCLEOTIDES else None
+                _emit_named_snp(raw_snp, True, explicit_pos=pos_val, explicit_base=base)
+            elif call_val in ("-", "NEGATIVE", "ANCESTRAL", "ANC", "NO", "FALSE", "0"):
+                base = anc_val if anc_val in VALID_NUCLEOTIDES else None
+                _emit_named_snp(raw_snp, False, explicit_pos=pos_val, explicit_base=base)
+            elif call_val in VALID_NUCLEOTIDES:
+                y_entries.append((raw_snp, max(pos_val, 0), call_val))
+
+        return {
+            "filename": filename,
+            "resolved_filename": filename,
+            "detected_format": "FTDNA Big Y CSV",
+            "total_snps_scanned": len(y_entries),
+            "y_entries": y_entries,
+            "mt_rows": {},
+            "is_bigy": is_bigy,
+            "build_hint": None,
+            "derived_alt_snps": [],
+        }
+
+    # Pattern B: Plain SNP+ / SNP- list (e.g. "M201+, M285+, P20+" or one per line)
+    tokens = [
+        t.strip().strip('"').strip("'")
+        for ln in lines[:5000]
+        for t in re.split(r"[\s,;]+", ln)
+        if t.strip()
+    ]
+    signed_matches = [_SNP_SIGN_TOKEN_RE.match(t) for t in tokens[:200]]
+    signed_count = sum(1 for m in signed_matches if m is not None)
+    if signed_count >= 1 and signed_count >= max(1, int(len(tokens[:200]) * 0.5)):
+        for t in tokens:
+            m = _SNP_SIGN_TOKEN_RE.match(t)
+            if m:
+                _emit_named_snp(m.group(1), m.group(2) == "+")
+        return {
+            "filename": filename,
+            "resolved_filename": filename,
+            "detected_format": "FTDNA SNP List",
+            "total_snps_scanned": len(y_entries),
+            "y_entries": y_entries,
+            "mt_rows": {},
+            "is_bigy": True,
+            "build_hint": None,
+            "derived_alt_snps": [],
+        }
+
+    return None
+
+
 def convert_raw_dna_content(
     content_bytes: bytes,
     filename: str,
 ) -> dict[str, Any]:
     text, inner_name = _extract_dna_text(content_bytes, filename)
+
+    # 1. Big Y / WGS VCF (.vcf / .vcf.gz)
+    if _looks_like_vcf(text, inner_name):
+        parsed_vcf = parse_bigy_vcf(text, inner_name)
+        parsed_vcf["filename"] = filename
+        return parsed_vcf
+
+    # 2. FTDNA Big Y CSV / SNP+ list
+    parsed_ftdna = _try_parse_ftdna_snp_csv(text, inner_name)
+    if parsed_ftdna is not None:
+        parsed_ftdna["filename"] = filename
+        return parsed_ftdna
 
     detected_format: str | None = None
     total_valid_snps = 0
@@ -958,17 +1233,26 @@ def _call_ydna_yhaplo_fallback(y_entries: list[tuple[str, int, str]]) -> dict[st
     }
 
 
-def call_ydna_modern(y_entries: list[tuple[str, int, str]]) -> dict[str, Any]:
+def call_ydna_modern(
+    y_entries: list[tuple[str, int, str]],
+    *,
+    build_hint: str | None = None,
+    is_bigy: bool = False,
+    derived_alt_snps: list[tuple[int, str, str]] | None = None,
+) -> dict[str, Any]:
     """CladeFinder / Yleaf-style dual-build Y-DNA phylogenetic caller."""
     y_total = len(y_entries)
     if y_total == 0:
         return {
             "status": "no_markers",
             "engine": "modern_ytree",
+            "is_bigy": is_bigy,
+            "novel_variants_count": 0,
+            "novel_variants_sample": [],
             "y_snps_seen": 0,
             "y_snps_in_file": 0,
             "y_snps_matched": 0,
-            "detected_build": "unknown",
+            "detected_build": build_hint or "unknown",
             "terminal_haplogroup": None,
             "terminal_snp": None,
             "ycc_clade": None,
@@ -1001,7 +1285,19 @@ def call_ydna_modern(y_entries: list[tuple[str, int, str]]) -> dict[str, Any]:
     if hg38_hits > hg19_hits and hg38_hits > 0:
         detected_build = "GRCh38"
         primary_pos_map = by_hg38
+    elif hg19_hits > hg38_hits and hg19_hits > 0:
+        detected_build = "GRCh37"
+        primary_pos_map = by_hg19
+    elif hg38_hits > 0 and build_hint == "GRCh38":
+        detected_build = "GRCh38"
+        primary_pos_map = by_hg38
     elif hg19_hits > 0:
+        detected_build = "GRCh37"
+        primary_pos_map = by_hg19
+    elif build_hint == "GRCh38":
+        detected_build = "GRCh38"
+        primary_pos_map = by_hg38
+    elif build_hint == "GRCh37":
         detected_build = "GRCh37"
         primary_pos_map = by_hg19
     else:
@@ -1192,9 +1488,22 @@ def call_ydna_modern(y_entries: list[tuple[str, int, str]]) -> dict[str, Any]:
     breadcrumb = _build_phylogenetic_breadcrumb(winning_chain, own_pos, terminal_display)
     macro_id, macro_record = resolve_macro_haplogroup(best_clade, "Y-DNA")
 
+    # Private / Novel Variant Detection for Big Y VCF uploads
+    novel_variants: list[str] = []
+    if is_bigy and derived_alt_snps:
+        known_pos_map = by_hg38 if detected_build == "GRCh38" else by_hg19
+        seen_novel: set[int] = set()
+        for n_pos, n_ref, n_alt in derived_alt_snps:
+            if n_pos not in known_pos_map and n_pos not in seen_novel:
+                seen_novel.add(n_pos)
+                novel_variants.append(f"chrY:{n_pos} {n_ref}->{n_alt}")
+
     return {
         "status": "called",
         "engine": "modern_ytree",
+        "is_bigy": is_bigy,
+        "novel_variants_count": len(novel_variants),
+        "novel_variants_sample": novel_variants[:25],
         "y_snps_seen": y_total,
         "y_snps_in_file": y_total,
         "y_snps_matched": y_rows_matched,
@@ -1491,7 +1800,12 @@ def parse_raw_dna_stream(
 
     ydna_result: dict[str, Any] | None = None
     if norm_sex == "male":
-        ydna_result = call_ydna_modern(y_entries)
+        ydna_result = call_ydna_modern(
+            y_entries,
+            build_hint=converted.get("build_hint"),
+            is_bigy=bool(converted.get("is_bigy", False)),
+            derived_alt_snps=converted.get("derived_alt_snps"),
+        )
 
     mtdna_result = call_mtdna_phylotree17(mt_rows)
 

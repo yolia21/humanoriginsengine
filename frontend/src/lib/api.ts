@@ -265,6 +265,9 @@ export interface YdnaSnpCall {
 export interface YdnaCallResult {
   status: "called" | "no_markers" | "unassigned";
   engine?: string;
+  is_bigy?: boolean;
+  novel_variants_count?: number;
+  novel_variants_sample?: string[];
   y_snps_seen: number;
   y_snps_in_file: number;
   y_snps_matched: number;
@@ -500,6 +503,66 @@ export async function uploadRawDna(
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Raw DNA upload failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export interface YStrPredictionItem {
+  clade: string;
+  probability_pct: number;
+  matched_markers: number;
+  avg_step_diff: number;
+  migration_anchor: HaplogroupRecord | null;
+}
+
+export interface YStrPredictResponse {
+  markers_parsed: number;
+  top_predictions: YStrPredictionItem[];
+  disclaimer: string;
+}
+
+export interface YStrDiffMarker {
+  marker: string;
+  profile_a: number;
+  profile_b: number;
+  step_diff: number;
+}
+
+export interface YStrCompareResponse {
+  genetic_distance: number;
+  compared_markers: number;
+  panel_label: string;
+  relatedness_summary: string;
+  differing_markers: YStrDiffMarker[];
+}
+
+export async function predictYStrHaplogroup(
+  strInput: string
+): Promise<YStrPredictResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/dna/ystr/predict`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ str_input: strInput }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Y-STR prediction failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function compareYStrProfiles(
+  profileA: string,
+  profileB: string
+): Promise<YStrCompareResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/dna/ystr/compare`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile_a: profileA, profile_b: profileB }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Y-STR comparison failed (${res.status})`);
   }
   return res.json();
 }

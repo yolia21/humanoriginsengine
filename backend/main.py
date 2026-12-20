@@ -25,6 +25,7 @@ from dna_engine import (
 )
 from historian import lookup_surname_with_ai, synthesize_origins_brief
 from models import HistoricalYear, LanguageRecord, SurnameRecord
+from ystr_engine import compare_ystr_profiles, predict_haplogroup_from_strs
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 EMPIRES_DIR = ROOT_DIR / "data" / "empires"
@@ -71,6 +72,15 @@ class AnalyzeRequest(BaseModel):
     language_id: str | None = None
     haplogroup_id: str | None = None
     g25_top_match: dict[str, Any] | None = None
+
+
+class YStrPredictRequest(BaseModel):
+    str_input: str
+
+
+class YStrCompareRequest(BaseModel):
+    profile_a: str
+    profile_b: str
 
 
 def normalize_query(q: str) -> str:
@@ -569,6 +579,22 @@ async def upload_raw_dna(
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     try:
         return parse_raw_dna_stream(content, file.filename, sex=sex)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/dna/ystr/predict")
+def ystr_predict(payload: YStrPredictRequest) -> dict[str, Any]:
+    try:
+        return predict_haplogroup_from_strs(payload.str_input)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/dna/ystr/compare")
+def ystr_compare(payload: YStrCompareRequest) -> dict[str, Any]:
+    try:
+        return compare_ystr_profiles(payload.profile_a, payload.profile_b)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

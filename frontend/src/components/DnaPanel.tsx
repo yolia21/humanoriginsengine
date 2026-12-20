@@ -13,10 +13,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  compareYStrProfiles,
   computeG25Distance,
   fetchDeepHaplogroupDetail,
   fetchG25Presets,
   fetchHaplogroups,
+  predictYStrHaplogroup,
   searchDeepHaplogroups,
   uploadRawDna,
   type AncientOriginsResult,
@@ -27,6 +29,8 @@ import {
   type G25Match,
   type G25Preset,
   type HaplogroupRecord,
+  type YStrCompareResponse,
+  type YStrPredictResponse,
 } from "@/lib/api";
 
 const ANCIENT_ORIGIN_COLORS: Record<string, string> = {
@@ -78,7 +82,7 @@ function getFitQuality(fitDistance: number): {
   };
 }
 
-type DnaSubMode = "haplogroups" | "g25" | "upload";
+type DnaSubMode = "haplogroups" | "g25" | "ystr" | "upload";
 
 interface DnaPanelProps {
   selectedHaplogroup: HaplogroupRecord | null;
@@ -132,6 +136,24 @@ export default function DnaPanel({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showPositiveSnps, setShowPositiveSnps] = useState(true);
   const [showNegativeSnps, setShowNegativeSnps] = useState(false);
+  const [showNovelVariants, setShowNovelVariants] = useState(false);
+
+  // Y-STR Predictor & Genetic Distance state (Phase 6D)
+  const [ystrSubMode, setYstrSubMode] = useState<"predict" | "compare">(
+    "predict"
+  );
+  const [ystrInput, setYstrInput] = useState("");
+  const [isPredictingYstr, setIsPredictingYstr] = useState(false);
+  const [ystrPredictResult, setYstrPredictResult] =
+    useState<YStrPredictResponse | null>(null);
+  const [ystrError, setYstrError] = useState<string | null>(null);
+
+  const [ystrProfileA, setYstrProfileA] = useState("");
+  const [ystrProfileB, setYstrProfileB] = useState("");
+  const [isComparingYstr, setIsComparingYstr] = useState(false);
+  const [ystrCompareResult, setYstrCompareResult] =
+    useState<YStrCompareResponse | null>(null);
+  const [ystrCompareError, setYstrCompareError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchHaplogroups()
@@ -299,6 +321,36 @@ export default function DnaPanel({
     }
   };
 
+  const handlePredictYstr = async () => {
+    if (!ystrInput.trim()) return;
+    setIsPredictingYstr(true);
+    setYstrError(null);
+    try {
+      const res = await predictYStrHaplogroup(ystrInput);
+      setYstrPredictResult(res);
+    } catch (err) {
+      setYstrError((err as Error).message || "Failed to predict haplogroup.");
+    } finally {
+      setIsPredictingYstr(false);
+    }
+  };
+
+  const handleCompareYstr = async () => {
+    if (!ystrProfileA.trim() || !ystrProfileB.trim()) return;
+    setIsComparingYstr(true);
+    setYstrCompareError(null);
+    try {
+      const res = await compareYStrProfiles(ystrProfileA, ystrProfileB);
+      setYstrCompareResult(res);
+    } catch (err) {
+      setYstrCompareError(
+        (err as Error).message || "Failed to compare Y-STR profiles."
+      );
+    } finally {
+      setIsComparingYstr(false);
+    }
+  };
+
   const maxDist =
     g25Matches.length > 0
       ? Math.max(...g25Matches.map((m) => m.distance), 0.12)
@@ -308,39 +360,50 @@ export default function DnaPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Sub-mode Segmented Control */}
       <div className="border-b border-white/10 px-4 py-3">
-        <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
+        <div className="grid grid-cols-4 gap-1 rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
           <button
             type="button"
             onClick={() => setSubMode("haplogroups")}
-            className={`rounded-md py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+            className={`rounded-md py-1.5 font-mono text-[9.5px] uppercase tracking-wider transition ${
               subMode === "haplogroups"
                 ? "bg-[#e879f9]/20 text-[#f5d0fe] ring-1 ring-[#e879f9]/45"
                 : "text-[#9c9789] hover:text-[#e6e2d8]"
             }`}
           >
-            Haplogroups
+            Clades
           </button>
           <button
             type="button"
             onClick={() => setSubMode("g25")}
-            className={`rounded-md py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+            className={`rounded-md py-1.5 font-mono text-[9.5px] uppercase tracking-wider transition ${
               subMode === "g25"
                 ? "bg-[#e879f9]/20 text-[#f5d0fe] ring-1 ring-[#e879f9]/45"
                 : "text-[#9c9789] hover:text-[#e6e2d8]"
             }`}
           >
-            G25 Distance
+            G25
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubMode("ystr")}
+            className={`rounded-md py-1.5 font-mono text-[9.5px] uppercase tracking-wider transition ${
+              subMode === "ystr"
+                ? "bg-[#e879f9]/20 text-[#f5d0fe] ring-1 ring-[#e879f9]/45"
+                : "text-[#9c9789] hover:text-[#e6e2d8]"
+            }`}
+          >
+            Y-STR
           </button>
           <button
             type="button"
             onClick={() => setSubMode("upload")}
-            className={`rounded-md py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+            className={`rounded-md py-1.5 font-mono text-[9.5px] uppercase tracking-wider transition ${
               subMode === "upload"
                 ? "bg-[#e879f9]/20 text-[#f5d0fe] ring-1 ring-[#e879f9]/45"
                 : "text-[#9c9789] hover:text-[#e6e2d8]"
             }`}
           >
-            Upload DNA
+            Upload
           </button>
         </div>
       </div>
@@ -937,7 +1000,237 @@ export default function DnaPanel({
         </div>
       )}
 
-      {/* Sub-Mode 3: Universal Local Raw DNA Upload (yhaplo + PhyloTree 17) */}
+      {/* Sub-Mode 3: Y-STR Predictor & Genetic Distance Calculator (Phase 6D) */}
+      {subMode === "ystr" && (
+        <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+            <button
+              type="button"
+              onClick={() => setYstrSubMode("predict")}
+              className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                ystrSubMode === "predict"
+                  ? "bg-[#e879f9]/22 text-[#fae8ff] ring-1 ring-[#e879f9]/45"
+                  : "text-[#9c9789] hover:text-white"
+              }`}
+            >
+              Predict Haplogroup
+            </button>
+            <button
+              type="button"
+              onClick={() => setYstrSubMode("compare")}
+              className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                ystrSubMode === "compare"
+                  ? "bg-[#e879f9]/22 text-[#fae8ff] ring-1 ring-[#e879f9]/45"
+                  : "text-[#9c9789] hover:text-white"
+              }`}
+            >
+              Compare Profiles (GD)
+            </button>
+          </div>
+
+          {ystrSubMode === "predict" ? (
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="ystr-predict-input"
+                  className="block font-mono text-[10px] uppercase tracking-[0.15em] text-[#9c9789]"
+                >
+                  Paste FTDNA Y-12 / Y-37 / Y-67 / Y-111 STR Values
+                </label>
+                <textarea
+                  id="ystr-predict-input"
+                  rows={4}
+                  value={ystrInput}
+                  onChange={(e) => setYstrInput(e.target.value)}
+                  placeholder="e.g. 13 24 14 11 11-14 12 12 12 13 13 29 17 9-10 11 11 25 15 19 29 15-15-17-17… or DYS393=13, DYS390=24…"
+                  className="mt-1.5 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[11px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-[#e879f9]/60"
+                />
+                <button
+                  type="button"
+                  disabled={isPredictingYstr || !ystrInput.trim()}
+                  onClick={handlePredictYstr}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#e879f9]/50 bg-[#e879f9]/20 py-2 text-xs font-medium text-[#fae8ff] transition hover:bg-[#e879f9]/30 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isPredictingYstr ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Dna className="h-3.5 w-3.5" />
+                  )}
+                  <span>Predict Y-DNA Haplogroup</span>
+                </button>
+              </div>
+
+              {ystrError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+                  <span>{ystrError}</span>
+                </div>
+              )}
+
+              {ystrPredictResult && (
+                <div className="rounded-xl border border-[#e879f9]/35 bg-[#e879f9]/[0.07] p-3 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5d0fe]">
+                      Top Predicted Clades
+                    </span>
+                    <span className="rounded bg-black/35 px-2 py-0.5 font-mono text-[9.5px] text-[#c5c0b4]">
+                      {ystrPredictResult.markers_parsed} markers parsed
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {ystrPredictResult.top_predictions.map((pred, idx) => (
+                      <button
+                        key={pred.clade}
+                        type="button"
+                        onClick={() => {
+                          if (pred.migration_anchor) {
+                            onSelectHaplogroup(pred.migration_anchor);
+                          }
+                        }}
+                        className="w-full rounded-lg border border-white/10 bg-black/30 p-2.5 text-left transition hover:border-[#e879f9]/50 hover:bg-black/45"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-serif text-base font-semibold text-[#f5efe2]">
+                            #{idx + 1} {pred.clade}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-[#f5d0fe]">
+                            {pred.probability_pct.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#d946ef] to-[#f0abfc]"
+                            style={{
+                              width: `${Math.max(4, Math.min(100, pred.probability_pct))}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="mt-1 flex items-center justify-between font-mono text-[9.5px] text-[#9c9789]">
+                          <span>
+                            {pred.matched_markers} matched · avg Δ{" "}
+                            {pred.avg_step_diff}
+                          </span>
+                          {pred.migration_anchor && (
+                            <span className="text-[#e879f9]">
+                              Click to plot →
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="text-[10px] leading-relaxed text-[#9c9789]">
+                    {ystrPredictResult.disclaimer}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="ystr-profile-a"
+                  className="block font-mono text-[10px] uppercase tracking-[0.15em] text-[#9c9789]"
+                >
+                  Profile A (Y-STR Values)
+                </label>
+                <textarea
+                  id="ystr-profile-a"
+                  rows={3}
+                  value={ystrProfileA}
+                  onChange={(e) => setYstrProfileA(e.target.value)}
+                  placeholder="Paste first FTDNA Y-STR haplotype…"
+                  className="mt-1 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[11px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-[#e879f9]/60"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ystr-profile-b"
+                  className="block font-mono text-[10px] uppercase tracking-[0.15em] text-[#9c9789]"
+                >
+                  Profile B (Y-STR Values)
+                </label>
+                <textarea
+                  id="ystr-profile-b"
+                  rows={3}
+                  value={ystrProfileB}
+                  onChange={(e) => setYstrProfileB(e.target.value)}
+                  placeholder="Paste second FTDNA Y-STR haplotype…"
+                  className="mt-1 w-full rounded-xl border border-white/12 bg-white/[0.04] p-2.5 font-mono text-[11px] text-[#f5efe2] placeholder-[#726e65] outline-none focus:border-[#e879f9]/60"
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={
+                  isComparingYstr ||
+                  !ystrProfileA.trim() ||
+                  !ystrProfileB.trim()
+                }
+                onClick={handleCompareYstr}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#e879f9]/50 bg-[#e879f9]/20 py-2 text-xs font-medium text-[#fae8ff] transition hover:bg-[#e879f9]/30 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isComparingYstr ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Activity className="h-3.5 w-3.5" />
+                )}
+                <span>Calculate Genetic Distance (GD)</span>
+              </button>
+
+              {ystrCompareError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+                  <span>{ystrCompareError}</span>
+                </div>
+              )}
+
+              {ystrCompareResult && (
+                <div className="rounded-xl border border-cyan-400/35 bg-cyan-500/[0.08] p-3 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                      GD = {ystrCompareResult.genetic_distance} /{" "}
+                      {ystrCompareResult.compared_markers} markers
+                    </span>
+                    <span className="rounded bg-black/35 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                      {ystrCompareResult.panel_label}
+                    </span>
+                  </div>
+
+                  <p className="leading-relaxed text-[#d4cfc4]">
+                    {ystrCompareResult.relatedness_summary}
+                  </p>
+
+                  {ystrCompareResult.differing_markers.length > 0 && (
+                    <div>
+                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#9c9789]">
+                        Differing Markers (
+                        {ystrCompareResult.differing_markers.length})
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {ystrCompareResult.differing_markers.map((dm) => (
+                          <span
+                            key={dm.marker}
+                            className="rounded border border-amber-400/30 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9.5px] text-amber-200"
+                          >
+                            {dm.marker}: {dm.profile_a}→{dm.profile_b} (+
+                            {dm.step_diff})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Sub-Mode 4: Universal Local Raw DNA & Big Y Upload */}
       {subMode === "upload" && (
         <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-4 space-y-3">
           <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-[11px] text-emerald-100">
@@ -1024,7 +1317,7 @@ export default function DnaPanel({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".txt,.csv,.tsv,.zip"
+              accept=".txt,.csv,.tsv,.zip,.vcf,.vcf.gz,.gz"
               className="hidden"
               onChange={(e) => {
                 handleFileSelected(e.target.files?.[0]);
@@ -1044,12 +1337,12 @@ export default function DnaPanel({
                 <Upload className="mx-auto h-5 w-5 text-[#e879f9]" />
                 <div className="mt-2 text-xs font-medium text-[#f5efe2]">
                   {selectedSex
-                    ? "2. Drop Raw DNA (.txt, .csv, .tsv, or .zip)"
+                    ? "2. Drop Raw DNA or Big Y (.txt, .csv, .vcf, .vcf.gz, .zip)"
                     : "Select Biological Sex above to enable upload"}
                 </div>
                 <p className="mt-1 text-[10px] leading-relaxed text-[#9c9789]">
-                  Auto-detects 23andMe, AncestryDNA, MyHeritage, FTDNA &amp;
-                  LivingDNA formats.
+                  Supports 23andMe, AncestryDNA, MyHeritage, FTDNA, &amp; Big Y
+                  (.vcf / .vcf.gz / .csv)
                 </p>
               </>
             )}
@@ -1124,6 +1417,11 @@ export default function DnaPanel({
 
                   {/* Build & Matched Y-SNP Telemetry Bar */}
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {uploadResult.ydna.is_bigy && (
+                      <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-200">
+                        Big Y Deep Analysis
+                      </span>
+                    )}
                     {uploadResult.ydna.detected_build &&
                       uploadResult.ydna.detected_build !== "unknown" && (
                         <span className="rounded border border-[#e879f9]/35 bg-black/35 px-2 py-0.5 font-mono text-[9.5px] text-[#f5d0fe]">
@@ -1223,6 +1521,45 @@ export default function DnaPanel({
                                 }
                               )}
                             </div>
+                          </div>
+                        )}
+
+                      {/* Big Y Private / Novel Variants */}
+                      {uploadResult.ydna.is_bigy &&
+                        (uploadResult.ydna.novel_variants_count ?? 0) > 0 && (
+                          <div className="rounded-lg border border-amber-400/30 bg-amber-500/[0.08] p-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowNovelVariants((prev) => !prev)
+                              }
+                              className="flex w-full items-center justify-between font-mono text-[10px] text-amber-200 hover:text-amber-100"
+                            >
+                              <span>
+                                Private / Novel Variants (
+                                {uploadResult.ydna.novel_variants_count})
+                              </span>
+                              <span className="underline">
+                                {showNovelVariants ? "Hide" : "Inspect"}
+                              </span>
+                            </button>
+                            {showNovelVariants &&
+                              uploadResult.ydna.novel_variants_sample &&
+                              uploadResult.ydna.novel_variants_sample.length >
+                                0 && (
+                                <div className="mt-1.5 flex flex-wrap gap-1">
+                                  {uploadResult.ydna.novel_variants_sample.map(
+                                    (nv) => (
+                                      <span
+                                        key={nv}
+                                        className="rounded border border-amber-400/25 bg-black/35 px-1.5 py-0.5 font-mono text-[9px] text-amber-100"
+                                      >
+                                        {nv}
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                              )}
                           </div>
                         )}
 
