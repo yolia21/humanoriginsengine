@@ -18,8 +18,15 @@ export interface SurnameResult {
   pct_aian?: number | null;
   pct_2prace?: number | null;
   pct_hispanic?: number | null;
+  us_census_count?: number | null;
+  origin_confidence?: number | null;
   name_group: string | null;
-  source?: "curated_origin" | "global_registry" | "us_census" | string;
+  source?:
+    | "curated_origin"
+    | "global_registry"
+    | "classified_origin"
+    | "origin_unknown"
+    | string;
   display_priority?: number;
   origin_region?: string | null;
   origin_lng?: number | null;

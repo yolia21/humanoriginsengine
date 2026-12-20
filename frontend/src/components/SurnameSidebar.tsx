@@ -20,7 +20,7 @@ import {
   type SurnameResult,
 } from "@/lib/api";
 
-const QUICK_QUERIES = ["Olia", "Piperdi", "Akhtar", "Patel", "Khan"];
+const QUICK_QUERIES = ["Garcia", "Kim", "Patel", "Rossi", "Okafor"];
 
 function formatCensusDemographics(item: SurnameResult): string | null {
   const groups: { label: string; val: number | null | undefined }[] = [
@@ -143,12 +143,11 @@ export function SurnameSearchPanel({
     }
   };
 
-  const isUsCensusOnly =
+  const showAiOriginPrompt =
     results.length > 0 &&
     results.every(
       (r) =>
-        r.source === "us_census" ||
-        (r.country_code === "US" && r.source !== "curated_origin")
+        r.source === "classified_origin" || r.source === "origin_unknown"
     );
 
   const renderAiOriginCard = () => (
@@ -243,7 +242,7 @@ export function SurnameSearchPanel({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 164k+ surnames (Olia, Piperdi, Akhtar)…"
+            placeholder="Search 164k+ surnames (e.g. Garcia, Kim, Patel, Rossi, Okafor)…"
             aria-label="Search global surnames"
             className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2.5 pl-9 pr-9 text-sm text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#d8b56c]/60 focus:bg-white/[0.08]"
           />
@@ -296,9 +295,9 @@ export function SurnameSearchPanel({
           <div className="px-2 py-8 text-center">
             <Users className="mx-auto h-7 w-7 text-[#d8b56c]/45" />
             <p className="mt-2.5 text-xs leading-relaxed text-[#9c9789]">
-              Search curated Gujarati &amp; South Asian origins, 75 national
-              registries, and 162,253 US Census residence records—or analyze
-              true linguistic origins with AI.
+              Search 164,000+ surnames classified by geographic and ethnic
+              origin across global registries, or analyze deeper linguistic
+              roots with AI.
             </p>
           </div>
         )}
@@ -345,16 +344,16 @@ export function SurnameSearchPanel({
 
         {!isSearching && !error && results.length > 0 && (
           <div className="space-y-2">
-            {/* US Census-only banner: always offer AI True Origin Lookup */}
-            {isUsCensusOnly && (
+            {/* Offer deeper AI etymological breakdown for classifier-inferred or unknown origins */}
+            {showAiOriginPrompt && (
               <div className="space-y-2 rounded-xl border border-white/12 bg-white/[0.035] p-3">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] leading-relaxed text-[#b8b3a6]">
-                    Matched in{" "}
+                    Want deeper etymological &amp; historical context for{" "}
                     <span className="text-[#f5efe2]">
-                      US 2010 Census Residence
-                    </span>{" "}
-                    records (where bearers live, not historical surname origin).
+                      &ldquo;{query.trim()}&rdquo;
+                    </span>
+                    ?
                   </p>
                   <span className="shrink-0 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-amber-200">
                     AI-Inferred
@@ -374,7 +373,7 @@ export function SurnameSearchPanel({
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5 text-[#d8b56c]" />
-                      <span>Analyze True Origin with AI</span>
+                      <span>Analyze Origin with AI</span>
                     </>
                   )}
                 </button>
@@ -390,12 +389,13 @@ export function SurnameSearchPanel({
 
             {results.map((item) => {
               const isSelected = selectedSurname?.id === item.id;
-              const isUsCensus =
-                item.source === "us_census" ||
-                item.country_name.includes("2010 Census Residence");
               const isCuratedOrigin = item.source === "curated_origin";
+              const isClassifiedOrigin = item.source === "classified_origin";
+              const isOriginUnknown =
+                item.source === "origin_unknown" ||
+                item.country_code === "XX";
               const demoSummary =
-                item.country_code === "US"
+                item.us_census_count != null
                   ? formatCensusDemographics(item)
                   : null;
 
@@ -429,9 +429,14 @@ export function SurnameSearchPanel({
                             Curated Origin
                           </span>
                         )}
-                        {isUsCensus && (
+                        {isClassifiedOrigin && (
                           <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-[#b8b3a6]">
-                            US Census Registry
+                            Inferred Origin
+                          </span>
+                        )}
+                        {isOriginUnknown && (
+                          <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-[#9c9789]">
+                            Origin Unknown
                           </span>
                         )}
                       </div>
@@ -447,13 +452,13 @@ export function SurnameSearchPanel({
                         <span className="truncate">
                           {isCuratedOrigin && item.origin_region
                             ? `${item.origin_region}, ${item.country_name}`
-                            : isUsCensus
-                            ? "United States (2010 Census Residence)"
                             : item.country_name}
                         </span>
-                        <span className="rounded bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-[#a5a093]">
-                          {item.country_code}
-                        </span>
+                        {!isOriginUnknown && (
+                          <span className="rounded bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-[#a5a093]">
+                            {item.country_code}
+                          </span>
+                        )}
                       </div>
 
                       {isCuratedOrigin && item.linguistic_roots && (
@@ -471,9 +476,10 @@ export function SurnameSearchPanel({
                         </div>
                       )}
 
-                      {demoSummary && (
+                      {item.us_census_count != null && (
                         <div className="mt-1 truncate font-mono text-[10px] text-[#9c9789]">
-                          {demoSummary}
+                          US Census: {item.us_census_count.toLocaleString()}
+                          {demoSummary ? ` · ${demoSummary}` : ""}
                         </div>
                       )}
                     </div>
@@ -554,8 +560,8 @@ export default function SurnameSidebar({
             Surname Intelligence
           </h1>
           <p className="mt-0.5 text-xs text-[#9c9789]">
-            Query 164,732 curated origin, global &amp; US Census residence
-            records.
+            Query 164,000+ surnames classified by geographic &amp; ethnic
+            origin.
           </p>
         </div>
 

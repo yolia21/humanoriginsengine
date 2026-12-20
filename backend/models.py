@@ -33,7 +33,9 @@ class SurnameRecord(Base):
     pct_aian = Column(Float, nullable=True)
     pct_2prace = Column(Float, nullable=True)
     pct_hispanic = Column(Float, nullable=True)
-    # Phase 5D: provenance + curated origin metadata
+    us_census_count = Column(Integer, nullable=True)
+    origin_confidence = Column(Float, nullable=True)
+    # Phase 5D/5E: provenance + origin metadata
     source = Column(String(32), nullable=False, default="global_registry", index=True)
     display_priority = Column(Integer, nullable=False, default=1, index=True)
     origin_region = Column(String(256), nullable=True)

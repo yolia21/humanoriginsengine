@@ -1,4 +1,5 @@
-"""Ingest real empire GeoJSON index, global surname CSV + US 2010 Census 162k surnames,
+"""Ingest real empire GeoJSON index, global & curated surname origins + classified
+US 2010 Census surnames (with `us_census_count` as secondary metadata),
 and Glottolog CLDF into SQLite (origins.db).
 """
 import csv
@@ -14,6 +15,7 @@ from sqlalchemy import text
 from country_names import get_country_name
 from database import Base, SessionLocal, engine
 from models import HistoricalYear, LanguageRecord, SurnameRecord
+from surname_classifier import SurnameOriginClassifier
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -21,17 +23,17 @@ EMPIRES_DIR = DATA_DIR / "empires"
 SURNAMES_CSV = DATA_DIR / "surnames" / "common-surnames-by-country.csv"
 US_CENSUS_SURNAMES_CSV = DATA_DIR / "surnames" / "Names_2010Census.csv"
 SOUTH_ASIAN_SURNAMES_CSV = DATA_DIR / "surnames" / "south_asian_surnames.csv"
-US_CENSUS_LABEL = "United States (2010 Census Residence)"
-
-# display_priority: higher sorts first in search results
-PRIORITY_CURATED_ORIGIN = 3
-PRIORITY_GLOBAL_REGISTRY = 2
-PRIORITY_US_CENSUS = 1
 LANGUAGES_CSV = DATA_DIR / "languages" / "languages.csv"
 VALUES_CSV = DATA_DIR / "languages" / "values.csv"
 
 YEAR_PATTERN = re.compile(r"^world_(bc)?(\d+)\.geojson$", re.IGNORECASE)
 BATCH_SIZE = 10_000
+
+# display_priority: higher sorts first in search results
+PRIORITY_CURATED_ORIGIN = 3
+PRIORITY_GLOBAL_REGISTRY = 2
+PRIORITY_CLASSIFIED_ORIGIN = 1
+PRIORITY_ORIGIN_UNKNOWN = 0
 
 
 def normalize_search_text(text_val: str) -> str:
@@ -42,7 +44,6 @@ def normalize_search_text(text_val: str) -> str:
 
 
 def format_census_surname(raw_name: str) -> str:
-    """Format uppercase US Census surname (e.g. 'SMITH' -> 'Smith')."""
     cleaned = raw_name.strip()
     if not cleaned:
         return cleaned
@@ -100,6 +101,8 @@ def load_classifications() -> dict[str, str]:
 
 def _empty_origin_fields() -> dict[str, Any]:
     return {
+        "us_census_count": None,
+        "origin_confidence": None,
         "origin_region": None,
         "origin_lng": None,
         "origin_lat": None,
@@ -108,14 +111,24 @@ def _empty_origin_fields() -> dict[str, Any]:
     }
 
 
-def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
-    """Load and deduplicate curated South Asian origins + global registries + US 2010 Census residence."""
+def load_classified_surnames() -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Load curated origins + non-US global registries + classify all 162k US Census surnames
+    by actual ethnic/geographic origin (storing US Census counts strictly as `us_census_count`).
+    """
     dedup_map: dict[tuple[str, str], dict[str, Any]] = {}
-    global_rows_loaded = 0
-    census_rows_loaded = 0
-    curated_rows_loaded = 0
+    # Exact-match lookup: norm_key -> primary non-US origin record
+    exact_origin_by_key: dict[str, dict[str, Any]] = {}
+    training_pairs: list[tuple[str, str]] = []
 
-    # 0. Curated South Asian / Gujarati surname origins (highest display priority)
+    stats = {
+        "curated_origin": 0,
+        "global_registry": 0,
+        "census_cross_matched": 0,
+        "census_classified": 0,
+        "census_unknown": 0,
+    }
+
+    # 1. Curated South Asian / Gujarati origins (highest priority)
     if SOUTH_ASIAN_SURNAMES_CSV.exists():
         with SOUTH_ASIAN_SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f):
@@ -124,7 +137,7 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                 if not name or not cc:
                     continue
                 norm_key = normalize_search_text(name)
-                dedup_map[(f"ORIGIN:{cc}", norm_key)] = {
+                rec = {
                     "country_code": cc,
                     "country_name": (row.get("country_name") or get_country_name(cc)).strip(),
                     "rank": None,
@@ -142,6 +155,8 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                     "pct_aian": None,
                     "pct_2prace": None,
                     "pct_hispanic": None,
+                    "us_census_count": None,
+                    "origin_confidence": 1.0,
                     "source": "curated_origin",
                     "display_priority": PRIORITY_CURATED_ORIGIN,
                     "origin_region": (row.get("origin_region") or "").strip() or None,
@@ -150,16 +165,20 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                     "linguistic_roots": (row.get("linguistic_roots") or "").strip() or None,
                     "historical_context": (row.get("historical_context") or "").strip() or None,
                 }
-                curated_rows_loaded += 1
+                dedup_map[(f"ORIGIN:{cc}", norm_key)] = rec
+                exact_origin_by_key[norm_key] = rec
+                training_pairs.append((norm_key, cc))
+                stats["curated_origin"] += 1
 
-    # 1. Global national surname registries (75 countries)
+    # 2. Global national surname registries (74 non-US countries; skip US so US is never an origin)
     with SURNAMES_CSV.open("r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
+        for row in csv.DictReader(f):
             country_code = (row.get("Country") or "").strip().upper()
+            if not country_code or country_code == "US":
+                continue
             localized = (row.get("Localized Name") or "").strip() or None
             romanized = (row.get("Romanized Name") or "").strip() or None
-            if not country_code or (not localized and not romanized):
+            if not localized and not romanized:
                 continue
 
             primary_norm = normalize_search_text(romanized or localized or "")
@@ -177,7 +196,7 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
             if key in dedup_map:
                 continue
 
-            dedup_map[key] = {
+            rec = {
                 "country_code": country_code,
                 "country_name": get_country_name(country_code),
                 "rank": parse_int(row.get("Rank")),
@@ -199,14 +218,31 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                 "display_priority": PRIORITY_GLOBAL_REGISTRY,
                 **_empty_origin_fields(),
             }
-            global_rows_loaded += 1
+            rec["origin_confidence"] = 1.0
+            dedup_map[key] = rec
+            training_pairs.append((primary_norm, country_code))
+            stats["global_registry"] += 1
 
-    # 2. US 2010 Census surnames (~162,253 surnames) -- RESIDENCE data, never an origin claim
+            # Track best global origin record for exact cross-matching (prefer lower rank / higher count)
+            prev = exact_origin_by_key.get(primary_norm)
+            if prev is None:
+                exact_origin_by_key[primary_norm] = rec
+            elif prev["source"] != "curated_origin":
+                prev_rank = prev["rank"] if prev["rank"] is not None else 999999
+                cur_rank = rec["rank"] if rec["rank"] is not None else 999999
+                if cur_rank < prev_rank:
+                    exact_origin_by_key[primary_norm] = rec
+
+    # 3. Train fast Character 2-5 Gram + Demographic-Prior Classifier
+    classifier = SurnameOriginClassifier(alpha=0.35)
+    classifier.fit(training_pairs)
+
+    # 4. Ingest & Classify all 162k US 2010 Census surnames by actual ethnic/geographic origin
     if US_CENSUS_SURNAMES_CSV.exists():
-        us_country_name = US_CENSUS_LABEL
-        with US_CENSUS_SURNAMES_CSV.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
+        with US_CENSUS_SURNAMES_CSV.open(
+            "r", encoding="utf-8-sig", errors="replace", newline=""
+        ) as f:
+            for row in csv.DictReader(f):
                 raw_name = (row.get("name") or "").strip()
                 if not raw_name or raw_name.upper() == "ALL OTHER NAMES":
                     continue
@@ -223,7 +259,6 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                     if prop100k_val is not None
                     else None
                 )
-
                 pct_white = parse_float(row.get("pctwhite"))
                 pct_black = parse_float(row.get("pctblack"))
                 pct_api = parse_float(row.get("pctapi"))
@@ -231,49 +266,78 @@ def load_deduplicated_surnames() -> tuple[list[dict[str, Any]], int, int, int]:
                 pct_2prace = parse_float(row.get("pct2prace"))
                 pct_hispanic = parse_float(row.get("pcthispanic"))
 
-                dedup_key = ("US", norm_key)
-                if dedup_key in dedup_map:
-                    # Enrich existing US row with authoritative 2010 Census counts & demographics
-                    existing = dedup_map[dedup_key]
-                    existing["rank"] = rank_val if rank_val is not None else existing["rank"]
-                    existing["count"] = count_val if count_val is not None else existing["count"]
-                    existing["percent"] = percent_val if percent_val is not None else existing["percent"]
-                    existing["prop100k"] = prop100k_val
-                    existing["pct_white"] = pct_white
-                    existing["pct_black"] = pct_black
-                    existing["pct_api"] = pct_api
-                    existing["pct_aian"] = pct_aian
-                    existing["pct_2prace"] = pct_2prace
-                    existing["pct_hispanic"] = pct_hispanic
-                    # Existing global-registry US row: keep registry provenance but label as residence
-                    existing["country_name"] = US_CENSUS_LABEL
-                else:
-                    display_name = format_census_surname(raw_name)
-                    dedup_map[dedup_key] = {
-                        "country_code": "US",
-                        "country_name": us_country_name,
-                        "rank": rank_val,
-                        "row_index": rank_val,
-                        "name_group": "US 2010 Census",
-                        "localized_name": None,
-                        "romanized_name": display_name,
-                        "search_key": norm_key,
-                        "count": count_val,
-                        "percent": percent_val,
-                        "prop100k": prop100k_val,
-                        "pct_white": pct_white,
-                        "pct_black": pct_black,
-                        "pct_api": pct_api,
-                        "pct_aian": pct_aian,
-                        "pct_2prace": pct_2prace,
-                        "pct_hispanic": pct_hispanic,
-                        "source": "us_census",
-                        "display_priority": PRIORITY_US_CENSUS,
-                        **_empty_origin_fields(),
-                    }
-                census_rows_loaded += 1
+                # Step 2.1: Exact global origin cross-match first!
+                existing_origin = exact_origin_by_key.get(norm_key)
+                if existing_origin is not None:
+                    existing_origin["us_census_count"] = count_val
+                    if existing_origin["count"] is None:
+                        existing_origin["count"] = count_val
+                    existing_origin["prop100k"] = prop100k_val
+                    existing_origin["pct_white"] = pct_white
+                    existing_origin["pct_black"] = pct_black
+                    existing_origin["pct_api"] = pct_api
+                    existing_origin["pct_aian"] = pct_aian
+                    existing_origin["pct_2prace"] = pct_2prace
+                    existing_origin["pct_hispanic"] = pct_hispanic
+                    stats["census_cross_matched"] += 1
+                    continue
 
-    return list(dedup_map.values()), global_rows_loaded, census_rows_loaded, curated_rows_loaded
+                # Step 2.2: Predict actual ethnic/geographic origin via n-gram + demographic priors
+                pred_cc, pred_origin, pred_conf = classifier.predict(
+                    norm_key,
+                    pct_white=pct_white,
+                    pct_black=pct_black,
+                    pct_api=pct_api,
+                    pct_aian=pct_aian,
+                    pct_hispanic=pct_hispanic,
+                    confidence_threshold=0.35,
+                )
+
+                is_unknown = pred_cc == "XX"
+                if is_unknown:
+                    stats["census_unknown"] += 1
+                else:
+                    stats["census_classified"] += 1
+
+                dedup_key = (pred_cc, norm_key)
+                if dedup_key in dedup_map:
+                    continue
+
+                display_name = format_census_surname(raw_name)
+                dedup_map[dedup_key] = {
+                    "country_code": pred_cc,
+                    "country_name": pred_origin,
+                    "rank": rank_val,
+                    "row_index": rank_val,
+                    "name_group": "Origin Unknown" if is_unknown else "Classified Origin",
+                    "localized_name": None,
+                    "romanized_name": display_name,
+                    "search_key": norm_key,
+                    "count": count_val,
+                    "percent": percent_val,
+                    "prop100k": prop100k_val,
+                    "pct_white": pct_white,
+                    "pct_black": pct_black,
+                    "pct_api": pct_api,
+                    "pct_aian": pct_aian,
+                    "pct_2prace": pct_2prace,
+                    "pct_hispanic": pct_hispanic,
+                    "us_census_count": count_val,
+                    "origin_confidence": pred_conf,
+                    "source": "origin_unknown" if is_unknown else "classified_origin",
+                    "display_priority": (
+                        PRIORITY_ORIGIN_UNKNOWN
+                        if is_unknown
+                        else PRIORITY_CLASSIFIED_ORIGIN
+                    ),
+                    "origin_region": None,
+                    "origin_lng": None,
+                    "origin_lat": None,
+                    "linguistic_roots": None,
+                    "historical_context": None,
+                }
+
+    return list(dedup_map.values()), stats
 
 
 def ingest() -> None:
@@ -319,8 +383,8 @@ def ingest() -> None:
         db.add_all(year_records)
         db.flush()
 
-        # 2. Load & deduplicate global surnames + US 2010 Census surnames
-        surname_rows, global_cnt, census_cnt, curated_cnt = load_deduplicated_surnames()
+        # 2. Load & classify all global + curated + US Census surnames by actual origin
+        surname_rows, s_stats = load_classified_surnames()
         surname_insert = SurnameRecord.__table__.insert()
         for start in range(0, len(surname_rows), BATCH_SIZE):
             db.execute(surname_insert, surname_rows[start : start + BATCH_SIZE])
@@ -384,8 +448,8 @@ def ingest() -> None:
 
         print(f"Indexed {len(year_records)} historical years: {[r.year for r in year_records]}")
         print(
-            f"Ingested {len(surname_rows):,} deduplicated surname records "
-            f"(curated_origin={curated_cnt:,}, global={global_cnt:,}, us_2010_census={census_cnt:,}) into origins.db"
+            f"Ingested {len(surname_rows):,} origin-classified surname records into origins.db: "
+            f"{s_stats}"
         )
         print(
             f"Ingested {len(language_rows):,} Glottolog languages/families "
