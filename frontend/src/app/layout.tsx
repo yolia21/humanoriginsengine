@@ -26,9 +26,6 @@ export const metadata: Metadata = {
   title: "Kladia — Deep Origins & Lineage",
   description:
     "Kladia: FTDNA-standardized Y-DNA & mtDNA phylogenetics, Eurogenes G25 autosomal ancestry, global surnames, Glottolog languages, and 5,000 years of historical geography.",
-  icons: {
-    icon: "/kladia-logo.jpg",
-  },
 };
 
 export default function RootLayout({
