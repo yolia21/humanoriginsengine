@@ -1,664 +1,4262 @@
 [
   {
-    "id": "R1b",
+    "id": "A",
     "type": "Y-DNA",
-    "origin_region": "Pontic-Caspian Steppe / Western Eurasia",
-    "origin_coords": [43.0, 48.0],
-    "estimated_age_ybp": 22800,
+    "origin_region": "Central & Southern Africa",
+    "origin_coords": [
+      12.5,
+      4.5
+    ],
+    "estimated_age_ybp": 235000,
     "key_snps": [
-      { "name": "M343", "rsid": "rs9786184", "derived": "A" },
-      { "name": "M269", "rsid": "rs9786153", "derived": "C" },
-      { "name": "L51", "rsid": "rs9786076", "derived": "A" }
+      {
+        "name": "M91",
+        "rsid": "rs2032624",
+        "derived": "T"
+      },
+      {
+        "name": "V148",
+        "rsid": "rs181096128",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Cameroon / Central Africa",
+        "lng": 12.5,
+        "lat": 4.5,
+        "date_label": "~235,000 BP",
+        "clade_stage": "A00 / A0-T"
+      },
+      {
+        "label": "East African Rift",
+        "lng": 36.5,
+        "lat": 1.5,
+        "date_label": "~160,000 BP",
+        "clade_stage": "A1 (V168)"
+      },
+      {
+        "label": "Ethiopian Highlands",
+        "lng": 38.8,
+        "lat": 9.0,
+        "date_label": "~130,000 BP",
+        "clade_stage": "A1b1 (L419)"
+      },
+      {
+        "label": "Kalahari Basin",
+        "lng": 21.8,
+        "lat": -22.5,
+        "date_label": "~80,000 BP",
+        "clade_stage": "A1b1a (M14)"
+      }
     ],
     "dispersal_waypoints": [
-      [43.0, 48.0],
-      [30.0, 49.0],
-      [18.0, 48.5],
-      [9.0, 50.0],
-      [1.5, 47.0],
-      [-5.5, 40.5]
+      [
+        12.5,
+        4.5
+      ],
+      [
+        36.5,
+        1.5
+      ],
+      [
+        38.8,
+        9.0
+      ],
+      [
+        21.8,
+        -22.5
+      ]
     ],
-    "linked_migration_ids": ["indo-european-steppe"],
-    "summary": "Y-DNA haplogroup R1b (especially subclade R1b-M269) expanded dramatically across Western and Central Europe during the Late Neolithic and Bronze Age alongside Yamnaya-derived steppe pastoralism and Bell Beaker cultural horizons."
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Deepest basal Y-DNA macro-lineage in modern humans, preserved primarily among Khoisan, Nilotic, and Ethiopian Highland populations."
   },
   {
-    "id": "R1a",
+    "id": "B",
     "type": "Y-DNA",
-    "origin_region": "Eurasian Steppe / Eastern Europe",
-    "origin_coords": [48.0, 50.0],
-    "estimated_age_ybp": 22800,
+    "origin_region": "Central & East Africa",
+    "origin_coords": [
+      36.2,
+      2.0
+    ],
+    "estimated_age_ybp": 88000,
     "key_snps": [
-      { "name": "M420", "rsid": "rs17250535", "derived": "T" },
-      { "name": "M17", "rsid": "rs3908", "derived": "G" },
-      { "name": "Z93", "rsid": "rs762871004", "derived": "T" }
+      {
+        "name": "M60",
+        "rsid": "rs2032622",
+        "derived": "A"
+      },
+      {
+        "name": "M181",
+        "rsid": "rs2032626",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East African Rift",
+        "lng": 36.2,
+        "lat": 2.0,
+        "date_label": "~88,000 BP",
+        "clade_stage": "BT (M42)"
+      },
+      {
+        "label": "Lake Victoria Basin",
+        "lng": 33.0,
+        "lat": -1.5,
+        "date_label": "~65,000 BP",
+        "clade_stage": "B (M60)"
+      },
+      {
+        "label": "Congo Rainforest",
+        "lng": 22.0,
+        "lat": 0.5,
+        "date_label": "~45,000 BP",
+        "clade_stage": "B2b (M112)"
+      },
+      {
+        "label": "Northern Tanzania (Hadza)",
+        "lng": 35.1,
+        "lat": -3.7,
+        "date_label": "~30,000 BP",
+        "clade_stage": "B2b1 (P6)"
+      }
     ],
     "dispersal_waypoints": [
-      [48.0, 50.0],
-      [58.0, 51.0],
-      [66.0, 43.0],
-      [71.0, 35.0],
-      [77.5, 28.0],
-      [84.0, 25.0]
+      [
+        36.2,
+        2.0
+      ],
+      [
+        33.0,
+        -1.5
+      ],
+      [
+        22.0,
+        0.5
+      ],
+      [
+        35.1,
+        -3.7
+      ]
     ],
-    "linked_migration_ids": ["indo-european-steppe", "turkic-steppe-migrations"],
-    "summary": "Y-DNA haplogroup R1a (including R1a-M17 and the eastern Z93 branch) is tightly associated with Corded Ware, Sintashta, and Andronovo bronze-age steppe horizons, linking Eastern Europe, Central Asia, and South Asia."
+    "linked_migration_ids": [
+      "out_of_africa",
+      "bantu_expansion"
+    ],
+    "summary": "Ancient Sub-Saharan paternal lineage deeply represented among Central African rainforest hunter-gatherers, Hadza, and East African groups."
   },
   {
-    "id": "J2",
+    "id": "C",
     "type": "Y-DNA",
-    "origin_region": "Caucasus / Northern Fertile Crescent",
-    "origin_coords": [44.5, 39.5],
-    "estimated_age_ybp": 31600,
+    "origin_region": "Arabian Peninsula / South Asia",
+    "origin_coords": [
+      41.0,
+      10.0
+    ],
+    "estimated_age_ybp": 65000,
     "key_snps": [
-      { "name": "M172", "rsid": "rs2032604", "derived": "G" },
-      { "name": "M410", "rsid": "rs2032624", "derived": "A" },
-      { "name": "M67", "rsid": "rs2032630", "derived": "T" }
+      {
+        "name": "M130",
+        "rsid": "rs35284970",
+        "derived": "T"
+      },
+      {
+        "name": "M216",
+        "rsid": "rs2032666",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 41.0,
+        "lat": 10.0,
+        "date_label": "~68,000 BP",
+        "clade_stage": "CT / CF (P143)"
+      },
+      {
+        "label": "Southern Arabia",
+        "lng": 50.0,
+        "lat": 16.5,
+        "date_label": "~62,000 BP",
+        "clade_stage": "C (M130)"
+      },
+      {
+        "label": "Makran / Indus Coast",
+        "lng": 64.5,
+        "lat": 25.4,
+        "date_label": "~55,000 BP",
+        "clade_stage": "C1 (F3393)"
+      },
+      {
+        "label": "East Asia / Steppe",
+        "lng": 104.0,
+        "lat": 38.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "C2 (M217)"
+      },
+      {
+        "label": "Sunda / Sahul Margin",
+        "lng": 120.0,
+        "lat": -5.0,
+        "date_label": "~42,000 BP",
+        "clade_stage": "C1b2 (B477)"
+      }
     ],
     "dispersal_waypoints": [
-      [44.5, 39.5],
-      [38.0, 38.0],
-      [27.0, 38.5],
-      [15.0, 40.5],
-      [51.5, 35.5],
-      [67.0, 31.0]
+      [
+        41.0,
+        10.0
+      ],
+      [
+        50.0,
+        16.5
+      ],
+      [
+        64.5,
+        25.4
+      ],
+      [
+        104.0,
+        38.0
+      ],
+      [
+        120.0,
+        -5.0
+      ]
     ],
-    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
-    "summary": "Y-DNA haplogroup J2 (M172) originated in the Caucasus and northern Fertile Crescent, diffusing across Anatolia, the Aegean, the Mediterranean basin, Persia, Central Asia, and northwestern South Asia via Neolithic farming and Bronze Age trade."
-  },
-  {
-    "id": "J1",
-    "type": "Y-DNA",
-    "origin_region": "Eastern Anatolia / Zagros / Levant",
-    "origin_coords": [42.0, 36.5],
-    "estimated_age_ybp": 31600,
-    "key_snps": [
-      { "name": "M267", "rsid": "rs9341313", "derived": "T" },
-      { "name": "P58", "rsid": "rs35020593", "derived": "C" }
+    "linked_migration_ids": [
+      "out_of_africa"
     ],
-    "dispersal_waypoints": [
-      [42.0, 36.5],
-      [38.0, 33.5],
-      [41.0, 26.0],
-      [45.0, 17.5],
-      [31.0, 30.0],
-      [10.0, 34.0]
-    ],
-    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
-    "summary": "Y-DNA haplogroup J1 (M267) arose near the northern Fertile Crescent and Caucasus; its major P58 subclade expanded extensively across the Arabian Peninsula, the Levant, Mesopotamia, and North Africa."
-  },
-  {
-    "id": "L1",
-    "type": "Y-DNA",
-    "origin_region": "Iranian Plateau / Indus Region",
-    "origin_coords": [62.0, 29.0],
-    "estimated_age_ybp": 25000,
-    "key_snps": [
-      { "name": "M20", "rsid": "rs3911", "derived": "G" },
-      { "name": "M22", "rsid": "rs2032613", "derived": "G" },
-      { "name": "M27", "rsid": "rs2032614", "derived": "G" }
-    ],
-    "dispersal_waypoints": [
-      [62.0, 29.0],
-      [67.5, 27.5],
-      [73.0, 22.0],
-      [77.0, 13.5],
-      [80.5, 7.5]
-    ],
-    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
-    "summary": "Y-DNA haplogroup L (M20) is strongly concentrated across Pakistan, western and southern India, Sri Lanka, and pockets of the Iranian plateau and Anatolia, closely associated with ancient Indus Valley and agrarian South Asian populations."
-  },
-  {
-    "id": "H1",
-    "type": "Y-DNA",
-    "origin_region": "South Asia",
-    "origin_coords": [76.5, 21.0],
-    "estimated_age_ybp": 48000,
-    "key_snps": [
-      { "name": "M69", "rsid": "rs2032673", "derived": "C" },
-      { "name": "M52", "rsid": "rs2032617", "derived": "C" },
-      { "name": "M82", "rsid": "rs2032645", "derived": "A" }
-    ],
-    "dispersal_waypoints": [
-      [76.5, 21.0],
-      [78.5, 13.0],
-      [72.5, 25.5],
-      [58.0, 36.0],
-      [35.0, 39.0],
-      [22.0, 44.0]
-    ],
-    "linked_migration_ids": ["out-of-africa", "silk-road-corridors"],
-    "summary": "Y-DNA haplogroup H (M69) is one of the deepest indigenous paternal lineages of South Asia, widespread across the Indian subcontinent and also carried westward into West Asia and Europe by historical Romani migrations."
-  },
-  {
-    "id": "E1b1b",
-    "type": "Y-DNA",
-    "origin_region": "Horn of Africa / Northeast Africa",
-    "origin_coords": [39.0, 11.0],
-    "estimated_age_ybp": 42000,
-    "key_snps": [
-      { "name": "M215", "rsid": "rs2032654", "derived": "G" },
-      { "name": "M35", "rsid": "rs2032631", "derived": "C" },
-      { "name": "M78", "rsid": "rs2032640", "derived": "T" }
-    ],
-    "dispersal_waypoints": [
-      [39.0, 11.0],
-      [32.5, 26.0],
-      [20.0, 32.0],
-      [4.0, 35.5],
-      [23.0, 39.0],
-      [35.5, 32.0]
-    ],
-    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
-    "summary": "Y-DNA haplogroup E1b1b (M215/M35) originated in Northeast Africa and spread across the Horn of Africa, North Africa (Maghreb), the Levant, and the Balkans, frequently correlating with early Afro-Asiatic dispersals."
-  },
-  {
-    "id": "G1",
-    "type": "Y-DNA",
-    "origin_region": "Iranian Plateau / Zagros Highlands",
-    "origin_coords": [52.5, 32.5],
-    "estimated_age_ybp": 26000,
-    "key_snps": [
-      { "name": "M285", "rsid": "rs13447378", "derived": "C" },
-      { "name": "M342", "rsid": "rs368036847", "derived": "T" },
-      { "name": "CTS11562", "rsid": "rs927655971", "derived": "A" }
-    ],
-    "dispersal_waypoints": [
-      [52.5, 32.5],
-      [45.0, 36.5],
-      [36.5, 33.5],
-      [66.5, 42.5],
-      [73.5, 48.0]
-    ],
-    "linked_migration_ids": ["silk-road-corridors", "turkic-steppe-migrations"],
-    "summary": "Y-DNA haplogroup G1 (G-M285/M342) originated on or near the Iranian Plateau (~26,000 YBP, TMRCA ~19,000 YBP) and dispersed westward into Mesopotamia, the Levant, and Anatolia, southward toward northwestern South Asia, and northeastward onto the Kazakh Steppe (notably among the Argyn clan)."
-  },
-  {
-    "id": "G1a1",
-    "type": "Y-DNA",
-    "origin_region": "Iranian Plateau / Near East & Steppe",
-    "origin_coords": [51.5, 33.5],
-    "estimated_age_ybp": 18500,
-    "key_snps": [
-      { "name": "P20", "rsid": "rs3907", "derived": "T" },
-      { "name": "Z3043", "rsid": "rs769244679", "derived": "T" },
-      { "name": "Z3175", "rsid": "rs761185821", "derived": "G" },
-      { "name": "L201", "rsid": "rs775551806", "derived": "T" }
-    ],
-    "dispersal_waypoints": [
-      [51.5, 33.5],
-      [44.5, 38.5],
-      [35.5, 33.0],
-      [68.0, 44.0],
-      [25.0, 48.5]
-    ],
-    "linked_migration_ids": ["silk-road-corridors", "islamic-golden-age-indian-ocean"],
-    "summary": "Y-DNA haplogroup G1a1 (G-P20 / G-Z3043 / G-Z3175, descending from G1-M285 and G1a-CTS11562) diversified across the Iranian plateau, the South Caucasus, the Levant, Central Asia, and historical Near Eastern and Ashkenazi/Mediterranean diasporas."
-  },
-  {
-    "id": "G2a",
-    "type": "Y-DNA",
-    "origin_region": "Anatolia / Caucasus",
-    "origin_coords": [37.0, 39.0],
-    "estimated_age_ybp": 26000,
-    "key_snps": [
-      { "name": "M201", "rsid": "rs2032636", "derived": "G" },
-      { "name": "P15", "rsid": "rs9786140", "derived": "T" },
-      { "name": "L497", "rsid": "rs575951313", "derived": "C" }
-    ],
-    "dispersal_waypoints": [
-      [37.0, 39.0],
-      [27.0, 40.5],
-      [20.0, 44.0],
-      [12.0, 46.5],
-      [4.5, 45.0]
-    ],
-    "linked_migration_ids": ["silk-road-corridors"],
-    "summary": "Y-DNA haplogroup G2a (P15) was the predominant paternal lineage of Early European Farmers expanding out of Anatolia during the Neolithic agricultural revolution (~8500–6000 BCE), and remains common in the Caucasus and Alpine Europe."
-  },
-  {
-    "id": "O2",
-    "type": "Y-DNA",
-    "origin_region": "East Asia (Yellow & Yangtze Basins)",
-    "origin_coords": [112.0, 31.0],
-    "estimated_age_ybp": 34000,
-    "key_snps": [
-      { "name": "M122", "rsid": "rs2032668", "derived": "C" },
-      { "name": "M324", "rsid": "rs9786194", "derived": "A" },
-      { "name": "M134", "rsid": "rs2032670", "derived": "T" }
-    ],
-    "dispersal_waypoints": [
-      [112.0, 31.0],
-      [116.5, 36.0],
-      [127.0, 37.0],
-      [118.0, 24.5],
-      [105.5, 19.0],
-      [121.0, 14.5]
-    ],
-    "linked_migration_ids": ["austronesian-maritime", "silk-road-corridors"],
-    "summary": "Y-DNA haplogroup O2 (M122) is the most common paternal lineage across East Asia, closely associated with the expansion of Sino-Tibetan millet and rice farming populations from the Yellow and Yangtze River basins."
-  },
-  {
-    "id": "Q1a",
-    "type": "Y-DNA",
-    "origin_region": "Southern Siberia / Altai",
-    "origin_coords": [89.0, 52.0],
-    "estimated_age_ybp": 29000,
-    "key_snps": [
-      { "name": "M242", "rsid": "rs8179021", "derived": "T" },
-      { "name": "M346", "rsid": "rs3900", "derived": "G" },
-      { "name": "M3", "rsid": "rs3894", "derived": "T" }
-    ],
-    "dispersal_waypoints": [
-      [89.0, 52.0],
-      [128.0, 62.0],
-      [168.0, 66.0],
-      [-150.0, 63.0],
-      [-115.0, 44.0],
-      [-99.0, 19.5],
-      [-72.0, -13.0]
-    ],
-    "linked_migration_ids": ["turkic-steppe-migrations"],
-    "summary": "Y-DNA haplogroup Q1a (M242/M346) originated in Siberia and Central Asia, becoming the primary paternal lineage carried across Beringia into North, Central, and South America during the peopling of the Americas."
+    "summary": "One of the earliest Out-of-Africa paternal lineages, splitting along the southern coastal route into South/Southeast Asia, Oceania, Siberia, and Europe."
   },
   {
     "id": "C1",
     "type": "Y-DNA",
-    "origin_region": "Southern & Coastal Eurasia",
-    "origin_coords": [72.0, 25.0],
-    "estimated_age_ybp": 47000,
+    "origin_region": "South / Southwest Asia",
+    "origin_coords": [
+      49.5,
+      16.5
+    ],
+    "estimated_age_ybp": 53000,
     "key_snps": [
-      { "name": "F3393", "rsid": "rs774435361", "derived": "A" },
-      { "name": "M130", "rsid": "rs35284970", "derived": "T" }
+      {
+        "name": "F3393",
+        "rsid": "rs778679617",
+        "derived": "A"
+      },
+      {
+        "name": "Z1426",
+        "rsid": "rs756586407",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southern Arabia",
+        "lng": 49.5,
+        "lat": 16.5,
+        "date_label": "~62,000 BP",
+        "clade_stage": "C (M130)"
+      },
+      {
+        "label": "Hormuz / Iranian Coast",
+        "lng": 56.8,
+        "lat": 26.8,
+        "date_label": "~53,000 BP",
+        "clade_stage": "C1 (F3393)"
+      },
+      {
+        "label": "Indus / Gujarat Coast",
+        "lng": 68.5,
+        "lat": 24.5,
+        "date_label": "~48,000 BP",
+        "clade_stage": "C1b (F1370)"
+      },
+      {
+        "label": "Central Europe (Kostenki / Goyet)",
+        "lng": 18.0,
+        "lat": 49.5,
+        "date_label": "~38,000 BP",
+        "clade_stage": "C1a2 (V20)"
+      }
     ],
     "dispersal_waypoints": [
-      [56.0, 26.0],
-      [72.0, 25.0],
-      [92.0, 22.0],
-      [115.0, 18.0],
-      [135.0, 35.0]
+      [
+        49.5,
+        16.5
+      ],
+      [
+        56.8,
+        26.8
+      ],
+      [
+        68.5,
+        24.5
+      ],
+      [
+        18.0,
+        49.5
+      ]
     ],
-    "linked_migration_ids": ["out-of-africa"],
-    "summary": "Y-DNA haplogroup C1 (C-F3393) is one of the oldest non-African paternal lineages (~47,000 YBP), diverging rapidly after the Out-of-Africa dispersal into C1a (Paleolithic Europe and Jōmon Japan) and C1b (South Asia, Island Southeast Asia, Sahul/Australia, and Southwest Asia)."
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Deep early Eurasian branch of C-M130 that gave rise to Paleolithic European C1a2, Japanese C1a1, and South Asian / Oceanian C1b."
   },
   {
     "id": "C1a",
     "type": "Y-DNA",
-    "origin_region": "Upper Paleolithic Eurasia / East Asia",
-    "origin_coords": [85.0, 38.0],
-    "estimated_age_ybp": 45000,
+    "origin_region": "Western Eurasia / East Asia",
+    "origin_coords": [
+      55.0,
+      30.0
+    ],
+    "estimated_age_ybp": 47000,
     "key_snps": [
-      { "name": "CTS11043", "rsid": "rs768983568", "derived": "T" },
-      { "name": "M8", "rsid": "rs2032669", "derived": "T" },
-      { "name": "V20", "rsid": "rs111847353", "derived": "T" }
+      {
+        "name": "CTS11043",
+        "rsid": "rs752678556",
+        "derived": "T"
+      },
+      {
+        "name": "V20",
+        "rsid": "rs200580446",
+        "derived": "G"
+      },
+      {
+        "name": "M8",
+        "rsid": "rs2032630",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Iranian Plateau",
+        "lng": 55.0,
+        "lat": 30.0,
+        "date_label": "~52,000 BP",
+        "clade_stage": "C1 (F3393)"
+      },
+      {
+        "label": "Anatolia / Black Sea",
+        "lng": 35.0,
+        "lat": 41.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "C1a (CTS11043)"
+      },
+      {
+        "label": "Central Europe",
+        "lng": 15.0,
+        "lat": 49.0,
+        "date_label": "~38,000 BP",
+        "clade_stage": "C1a2 (V20)"
+      },
+      {
+        "label": "Japanese Archipelago",
+        "lng": 137.0,
+        "lat": 36.0,
+        "date_label": "~32,000 BP",
+        "clade_stage": "C1a1 (M8)"
+      }
     ],
     "dispersal_waypoints": [
-      [85.0, 38.0],
-      [40.0, 50.0],
-      [15.0, 48.0],
-      [115.0, 36.0],
-      [138.0, 36.0]
+      [
+        55.0,
+        30.0
+      ],
+      [
+        35.0,
+        41.0
+      ],
+      [
+        15.0,
+        49.0
+      ],
+      [
+        137.0,
+        36.0
+      ]
     ],
-    "linked_migration_ids": ["out-of-africa"],
-    "summary": "Y-DNA haplogroup C1a (CTS11043) split very early into C1a2-V20—found in Upper Paleolithic European hunter-gatherers such as Kostenki-14 and Aurignacian/Gravettian sites—and C1a1-M8, an ancient indigenous lineage preserved today primarily in Japan from Jōmon-period ancestors."
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Ancient Paleolithic branch linking Upper Paleolithic European hunter-gatherers (C1a2-V20) with early Japanese Jomon lineages (C1a1-M8)."
   },
   {
     "id": "C1b",
     "type": "Y-DNA",
-    "origin_region": "South Asia / Southern Coastal Route",
-    "origin_coords": [73.5, 23.5],
-    "estimated_age_ybp": 45000,
+    "origin_region": "South Asia / Indian Ocean Rim",
+    "origin_coords": [
+      41.5,
+      11.0
+    ],
+    "estimated_age_ybp": 47000,
     "key_snps": [
-      { "name": "F1370", "rsid": "rs747727718", "derived": "C" },
-      { "name": "K281", "rsid": "rs756540219", "derived": "A" },
-      { "name": "M356", "rsid": "rs9786104", "derived": "G" }
+      {
+        "name": "F1370",
+        "rsid": "rs759029354",
+        "derived": "A"
+      },
+      {
+        "name": "M356",
+        "rsid": "rs34297606",
+        "derived": "C"
+      },
+      {
+        "name": "Z5899",
+        "rsid": "rs768386299",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 41.5,
+        "lat": 11.0,
+        "date_label": "~68,000 BP",
+        "clade_stage": "CT / CF (P143)"
+      },
+      {
+        "label": "Southern Arabia",
+        "lng": 51.0,
+        "lat": 17.0,
+        "date_label": "~60,000 BP",
+        "clade_stage": "C (M130)"
+      },
+      {
+        "label": "Hormuz / Makran Coast",
+        "lng": 62.3,
+        "lat": 25.4,
+        "date_label": "~50,000 BP",
+        "clade_stage": "C1b (F1370)"
+      },
+      {
+        "label": "Indus Valley & Gujarat",
+        "lng": 71.8,
+        "lat": 22.8,
+        "date_label": "~32,000 BP",
+        "clade_stage": "C1b1a1 (M356)"
+      },
+      {
+        "label": "Western India & Deccan",
+        "lng": 74.5,
+        "lat": 19.5,
+        "date_label": "~12,000 BP",
+        "clade_stage": "C-Z5899"
+      },
+      {
+        "label": "Arabian Sea / Gulf Rim",
+        "lng": 55.5,
+        "lat": 24.5,
+        "date_label": "~4,000 BP",
+        "clade_stage": "C1b1a1a2 (Z5899)"
+      }
     ],
     "dispersal_waypoints": [
-      [58.0, 26.0],
-      [73.5, 23.5],
-      [88.0, 21.0],
-      [114.0, 4.0],
-      [136.0, -18.0]
+      [
+        41.5,
+        11.0
+      ],
+      [
+        51.0,
+        17.0
+      ],
+      [
+        62.3,
+        25.4
+      ],
+      [
+        71.8,
+        22.8
+      ],
+      [
+        74.5,
+        19.5
+      ],
+      [
+        55.5,
+        24.5
+      ]
     ],
-    "linked_migration_ids": ["out-of-africa", "austronesian-maritime"],
-    "summary": "Y-DNA haplogroup C1b (C-F1370) traces the early Southern Coastal dispersal (~45,000 YBP) across South Asia (C1b1a1a-M356, found at low but deep-rooted frequencies in Pakistan, India, and Southwest Asia), Southeast Asia/Borneo (C1b1a2-B65), and Oceania/Sahul (C1b2-B477 in Indigenous Australians, Papuans, and Polynesians)."
+    "linked_migration_ids": [
+      "out_of_africa",
+      "indian_ocean_trade"
+    ],
+    "summary": "Southern coastal Eurasian lineage encompassing South Asian C1b1a1 (M356 / Z5899) and Sahul/Oceanian C1b2, with historical dispersal across Gujarat, Sindh, and Arabia."
   },
   {
     "id": "C2",
     "type": "Y-DNA",
     "origin_region": "Northeast Asia / Mongolian Steppe",
-    "origin_coords": [108.0, 48.0],
+    "origin_coords": [
+      118.0,
+      32.0
+    ],
     "estimated_age_ybp": 34000,
     "key_snps": [
-      { "name": "M217", "rsid": "rs2032666", "derived": "C" },
-      { "name": "F1067", "rsid": "rs778791994", "derived": "G" }
+      {
+        "name": "M217",
+        "rsid": "rs2032668",
+        "derived": "C"
+      },
+      {
+        "name": "L1373",
+        "rsid": "rs369766107",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East Asian Coast",
+        "lng": 118.0,
+        "lat": 32.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "C (M130)"
+      },
+      {
+        "label": "Amur / Manchuria",
+        "lng": 126.0,
+        "lat": 46.5,
+        "date_label": "~34,000 BP",
+        "clade_stage": "C2 (M217)"
+      },
+      {
+        "label": "Mongolian Plateau",
+        "lng": 104.0,
+        "lat": 47.0,
+        "date_label": "~15,000 BP",
+        "clade_stage": "C2a (L1373)"
+      },
+      {
+        "label": "Central Asian Steppe",
+        "lng": 72.0,
+        "lat": 46.0,
+        "date_label": "~1,000 BP",
+        "clade_stage": "C2b1a3 (F1918)"
+      },
+      {
+        "label": "Northwest North America",
+        "lng": -132.0,
+        "lat": 60.0,
+        "date_label": "~12,000 BP",
+        "clade_stage": "C2a1a1 (P39)"
+      }
     ],
     "dispersal_waypoints": [
-      [108.0, 48.0],
-      [96.0, 47.0],
-      [76.0, 44.0],
-      [64.0, 41.0],
-      [50.0, 46.0]
+      [
+        118.0,
+        32.0
+      ],
+      [
+        126.0,
+        46.5
+      ],
+      [
+        104.0,
+        47.0
+      ],
+      [
+        72.0,
+        46.0
+      ],
+      [
+        -132.0,
+        60.0
+      ]
     ],
-    "linked_migration_ids": ["mongol-empire-movements", "turkic-steppe-migrations"],
-    "summary": "Y-DNA haplogroup C2 (M217) originated in Northeast Asia and became prominent among Mongolic, Tungusic, and eastern Turkic steppe populations, spreading widely across Central Asia during medieval steppe confederations."
+    "linked_migration_ids": [
+      "mongol_expansion",
+      "beringia_americas"
+    ],
+    "summary": "Major Northeast Asian, Siberian, and Steppe paternal lineage strongly associated with Mongolic, Tungusic, Kazakh, and Na-Dene expansions."
+  },
+  {
+    "id": "D",
+    "type": "Y-DNA",
+    "origin_region": "East / Southeast Asia & Tibet",
+    "origin_coords": [
+      40.5,
+      9.5
+    ],
+    "estimated_age_ybp": 65000,
+    "key_snps": [
+      {
+        "name": "CTS3946",
+        "rsid": "rs756542989",
+        "derived": "G"
+      },
+      {
+        "name": "M174",
+        "rsid": "rs2032619",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 40.5,
+        "lat": 9.5,
+        "date_label": "~73,000 BP",
+        "clade_stage": "DE (M145)"
+      },
+      {
+        "label": "South Asia / Bay of Bengal",
+        "lng": 86.0,
+        "lat": 20.0,
+        "date_label": "~58,000 BP",
+        "clade_stage": "D (CTS3946)"
+      },
+      {
+        "label": "Andaman Islands",
+        "lng": 92.8,
+        "lat": 12.2,
+        "date_label": "~45,000 BP",
+        "clade_stage": "D1a2b (Y34637)"
+      },
+      {
+        "label": "Tibetan Plateau",
+        "lng": 91.1,
+        "lat": 29.6,
+        "date_label": "~35,000 BP",
+        "clade_stage": "D1a1 (M15)"
+      },
+      {
+        "label": "Japanese Archipelago",
+        "lng": 139.0,
+        "lat": 36.5,
+        "date_label": "~30,000 BP",
+        "clade_stage": "D1a2a (M55)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        40.5,
+        9.5
+      ],
+      [
+        86.0,
+        20.0
+      ],
+      [
+        92.8,
+        12.2
+      ],
+      [
+        91.1,
+        29.6
+      ],
+      [
+        139.0,
+        36.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Sister clade to E under DE, preserved today at high frequency in the Tibetan Plateau, Japanese Archipelago (Jomon heritage), and Andaman Islands."
+  },
+  {
+    "id": "E",
+    "type": "Y-DNA",
+    "origin_region": "East / Northeast Africa",
+    "origin_coords": [
+      38.0,
+      8.5
+    ],
+    "estimated_age_ybp": 65000,
+    "key_snps": [
+      {
+        "name": "M96",
+        "rsid": "rs9306841",
+        "derived": "C"
+      },
+      {
+        "name": "P147",
+        "rsid": "rs16981290",
+        "derived": "G"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East Africa / Nile Headwaters",
+        "lng": 38.0,
+        "lat": 8.5,
+        "date_label": "~65,000 BP",
+        "clade_stage": "E (M96)"
+      },
+      {
+        "label": "Sahara / Sahel Corridor",
+        "lng": 18.0,
+        "lat": 14.0,
+        "date_label": "~42,000 BP",
+        "clade_stage": "E1b1 (P2)"
+      },
+      {
+        "label": "West / Central Africa (Cameroon)",
+        "lng": 11.5,
+        "lat": 5.5,
+        "date_label": "~10,000 BP",
+        "clade_stage": "E1b1a (V38)"
+      },
+      {
+        "label": "Southern Africa (Bantu Expansion)",
+        "lng": 26.0,
+        "lat": -24.0,
+        "date_label": "~2,000 BP",
+        "clade_stage": "E1b1a1 (M2)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        38.0,
+        8.5
+      ],
+      [
+        18.0,
+        14.0
+      ],
+      [
+        11.5,
+        5.5
+      ],
+      [
+        26.0,
+        -24.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa",
+      "bantu_expansion"
+    ],
+    "summary": "Dominant African and circum-Mediterranean macro-haplogroup, encompassing Sub-Saharan E1b1a (Bantu expansion) and Afro-Asiatic E1b1b."
+  },
+  {
+    "id": "E1b1b",
+    "type": "Y-DNA",
+    "origin_region": "Horn of Africa & Levant",
+    "origin_coords": [
+      40.5,
+      9.0
+    ],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      {
+        "name": "M215",
+        "rsid": "rs2032654",
+        "derived": "G"
+      },
+      {
+        "name": "M35",
+        "rsid": "rs2032639",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 40.5,
+        "lat": 9.0,
+        "date_label": "~42,000 BP",
+        "clade_stage": "E1b1b (M215)"
+      },
+      {
+        "label": "Nile Valley (Egypt)",
+        "lng": 31.2,
+        "lat": 26.8,
+        "date_label": "~24,000 BP",
+        "clade_stage": "E1b1b1 (M35)"
+      },
+      {
+        "label": "Levant (Natufian)",
+        "lng": 35.5,
+        "lat": 32.0,
+        "date_label": "~14,500 BP",
+        "clade_stage": "E-Z830 (M123)"
+      },
+      {
+        "label": "Maghreb (Atlas Mountains)",
+        "lng": 3.0,
+        "lat": 34.5,
+        "date_label": "~12,000 BP",
+        "clade_stage": "E-M81"
+      },
+      {
+        "label": "Balkans & Greece",
+        "lng": 22.0,
+        "lat": 40.5,
+        "date_label": "~8,000 BP",
+        "clade_stage": "E-V13"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        40.5,
+        9.0
+      ],
+      [
+        31.2,
+        26.8
+      ],
+      [
+        35.5,
+        32.0
+      ],
+      [
+        3.0,
+        34.5
+      ],
+      [
+        22.0,
+        40.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Afro-Asiatic and Mediterranean lineage linking the Horn of Africa, Ancient Egypt, Natufian Levant, Maghreb Amazigh, and the Balkans."
+  },
+  {
+    "id": "G",
+    "type": "Y-DNA",
+    "origin_region": "Eastern Anatolia / Caucasus / Zagros",
+    "origin_coords": [
+      43.0,
+      34.0
+    ],
+    "estimated_age_ybp": 48000,
+    "key_snps": [
+      {
+        "name": "M201",
+        "rsid": "rs2032636",
+        "derived": "T"
+      },
+      {
+        "name": "P257",
+        "rsid": "rs9786153",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Fertile Crescent",
+        "lng": 43.0,
+        "lat": 34.0,
+        "date_label": "~48,000 BP",
+        "clade_stage": "GHIJK / G (M201)"
+      },
+      {
+        "label": "Eastern Anatolia / Zagros",
+        "lng": 45.5,
+        "lat": 37.5,
+        "date_label": "~26,000 BP",
+        "clade_stage": "G1 & G2 split"
+      },
+      {
+        "label": "Caucasus Mountains",
+        "lng": 44.5,
+        "lat": 42.5,
+        "date_label": "~18,000 BP",
+        "clade_stage": "G2a (P15)"
+      },
+      {
+        "label": "Iranian Plateau",
+        "lng": 53.0,
+        "lat": 32.5,
+        "date_label": "~16,000 BP",
+        "clade_stage": "G1 (M285)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        43.0,
+        34.0
+      ],
+      [
+        45.5,
+        37.5
+      ],
+      [
+        44.5,
+        42.5
+      ],
+      [
+        53.0,
+        32.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "West Asian macro-haplogroup originating near the Caucasus and Zagros mountains, splitting into Indo-Iranian G1 and Neolithic Farmer G2a."
+  },
+  {
+    "id": "G1",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau & Zagros",
+    "origin_coords": [
+      45.5,
+      36.5
+    ],
+    "estimated_age_ybp": 26000,
+    "key_snps": [
+      {
+        "name": "M285",
+        "rsid": "rs2032635",
+        "derived": "C"
+      },
+      {
+        "name": "M342",
+        "rsid": "rs17250535",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Zagros / Eastern Anatolia",
+        "lng": 45.5,
+        "lat": 36.5,
+        "date_label": "~26,000 BP",
+        "clade_stage": "G1 (M285)"
+      },
+      {
+        "label": "Iranian Plateau",
+        "lng": 53.0,
+        "lat": 32.0,
+        "date_label": "~19,000 BP",
+        "clade_stage": "G1a (CTS11562)"
+      },
+      {
+        "label": "Khorasan / Transoxiana",
+        "lng": 61.5,
+        "lat": 37.5,
+        "date_label": "~12,000 BP",
+        "clade_stage": "G1a1 (P20)"
+      },
+      {
+        "label": "Kazakh Steppe (Argyn)",
+        "lng": 68.0,
+        "lat": 48.5,
+        "date_label": "~3,000 BP",
+        "clade_stage": "G1a2 (L1323)"
+      },
+      {
+        "label": "Indus & Gujarat",
+        "lng": 72.5,
+        "lat": 22.8,
+        "date_label": "~3,500 BP",
+        "clade_stage": "G1a1 (P20)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        45.5,
+        36.5
+      ],
+      [
+        53.0,
+        32.0
+      ],
+      [
+        61.5,
+        37.5
+      ],
+      [
+        68.0,
+        48.5
+      ],
+      [
+        72.5,
+        22.8
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indo_european_steppe"
+    ],
+    "summary": "Ancient West/Central Asian lineage rooted in the Iranian Plateau and Zagros, spreading into the Eurasian Steppe (Kazakh Argyn) and South Asia."
+  },
+  {
+    "id": "G1a1",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau to Western India",
+    "origin_coords": [
+      46.5,
+      35.5
+    ],
+    "estimated_age_ybp": 15000,
+    "key_snps": [
+      {
+        "name": "P20",
+        "rsid": "rs17250804",
+        "derived": "A"
+      },
+      {
+        "name": "L201",
+        "rsid": "rs374011906",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Zagros Foothills",
+        "lng": 46.5,
+        "lat": 35.5,
+        "date_label": "~26,000 BP",
+        "clade_stage": "G1 (M285)"
+      },
+      {
+        "label": "Central Iranian Plateau",
+        "lng": 53.5,
+        "lat": 32.5,
+        "date_label": "~19,000 BP",
+        "clade_stage": "G1a (CTS11562)"
+      },
+      {
+        "label": "Eastern Iran / Sistan",
+        "lng": 61.0,
+        "lat": 31.0,
+        "date_label": "~15,000 BP",
+        "clade_stage": "G1a1 (P20)"
+      },
+      {
+        "label": "Indus Basin (Sindh / Punjab)",
+        "lng": 69.0,
+        "lat": 27.0,
+        "date_label": "~6,000 BP",
+        "clade_stage": "G1a1a"
+      },
+      {
+        "label": "Gujarat & Western Coast",
+        "lng": 72.8,
+        "lat": 21.3,
+        "date_label": "~3,500 BP",
+        "clade_stage": "G1a1 (South Asian)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        46.5,
+        35.5
+      ],
+      [
+        53.5,
+        32.5
+      ],
+      [
+        61.0,
+        31.0
+      ],
+      [
+        69.0,
+        27.0
+      ],
+      [
+        72.8,
+        21.3
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indian_ocean_trade"
+    ],
+    "summary": "Major West and South Asian subclade of G1-M285 found across Iran, Afghanistan, Pakistan, Gujarat, and Indian Ocean trading corridors."
+  },
+  {
+    "id": "G2a",
+    "type": "Y-DNA",
+    "origin_region": "Anatolia & Caucasus",
+    "origin_coords": [
+      42.5,
+      40.5
+    ],
+    "estimated_age_ybp": 21000,
+    "key_snps": [
+      {
+        "name": "P15",
+        "rsid": "rs17250845",
+        "derived": "T"
+      },
+      {
+        "name": "L30",
+        "rsid": "rs35699596",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Eastern Anatolia / Caucasus",
+        "lng": 42.5,
+        "lat": 40.5,
+        "date_label": "~21,000 BP",
+        "clade_stage": "G2a (P15)"
+      },
+      {
+        "label": "Central Anatolia (Barcin)",
+        "lng": 32.5,
+        "lat": 38.5,
+        "date_label": "~10,500 BP",
+        "clade_stage": "G2a2b (L30)"
+      },
+      {
+        "label": "Aegean & Balkans",
+        "lng": 23.0,
+        "lat": 41.0,
+        "date_label": "~8,500 BP",
+        "clade_stage": "G2a2b2a (L140)"
+      },
+      {
+        "label": "Alpine & Central Europe",
+        "lng": 11.0,
+        "lat": 46.8,
+        "date_label": "~7,200 BP",
+        "clade_stage": "G2a2a1 (L91)"
+      },
+      {
+        "label": "Sardinia & Iberia",
+        "lng": 9.0,
+        "lat": 40.0,
+        "date_label": "~6,500 BP",
+        "clade_stage": "G2a2a (PF3147)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        42.5,
+        40.5
+      ],
+      [
+        32.5,
+        38.5
+      ],
+      [
+        23.0,
+        41.0
+      ],
+      [
+        11.0,
+        46.8
+      ],
+      [
+        9.0,
+        40.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Signature paternal lineage of Early European Farmers (including Otzi the Iceman) who spread agriculture from Anatolia across Europe, and dominant in the Caucasus."
+  },
+  {
+    "id": "H",
+    "type": "Y-DNA",
+    "origin_region": "South Asia / Indian Subcontinent",
+    "origin_coords": [
+      60.0,
+      27.0
+    ],
+    "estimated_age_ybp": 48000,
+    "key_snps": [
+      {
+        "name": "L901",
+        "rsid": "rs771783753",
+        "derived": "T"
+      },
+      {
+        "name": "M69",
+        "rsid": "rs2032673",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Iranian / Makran Corridor",
+        "lng": 60.0,
+        "lat": 27.0,
+        "date_label": "~48,000 BP",
+        "clade_stage": "H (L901)"
+      },
+      {
+        "label": "Indus Valley",
+        "lng": 69.5,
+        "lat": 27.5,
+        "date_label": "~38,000 BP",
+        "clade_stage": "H1 (M69)"
+      },
+      {
+        "label": "Gangetic Plain",
+        "lng": 81.0,
+        "lat": 26.5,
+        "date_label": "~25,000 BP",
+        "clade_stage": "H1a (M52)"
+      },
+      {
+        "label": "Deccan & South India",
+        "lng": 77.5,
+        "lat": 13.5,
+        "date_label": "~18,000 BP",
+        "clade_stage": "H1a1 (M82)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        60.0,
+        27.0
+      ],
+      [
+        69.5,
+        27.5
+      ],
+      [
+        81.0,
+        26.5
+      ],
+      [
+        77.5,
+        13.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Ancient South Asian paternal macro-haplogroup (H1-M69), with a distinct Neolithic Levantine/European sister branch (H2-P96)."
+  },
+  {
+    "id": "H1",
+    "type": "Y-DNA",
+    "origin_region": "Indian Subcontinent",
+    "origin_coords": [
+      69.5,
+      27.5
+    ],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      {
+        "name": "M69",
+        "rsid": "rs2032673",
+        "derived": "T"
+      },
+      {
+        "name": "M82",
+        "rsid": "rs2032645",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Indus Valley",
+        "lng": 69.5,
+        "lat": 27.5,
+        "date_label": "~42,000 BP",
+        "clade_stage": "H1 (M69)"
+      },
+      {
+        "label": "Western India (Gujarat / Rajasthan)",
+        "lng": 73.0,
+        "lat": 24.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "H1a (M52)"
+      },
+      {
+        "label": "Deccan & Tamil Nadu",
+        "lng": 78.5,
+        "lat": 12.5,
+        "date_label": "~20,000 BP",
+        "clade_stage": "H1a1 (M82)"
+      },
+      {
+        "label": "Balkans & Europe (Romani)",
+        "lng": 23.0,
+        "lat": 43.0,
+        "date_label": "~1,000 BP",
+        "clade_stage": "H1a1a4b2 (M82)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        69.5,
+        27.5
+      ],
+      [
+        73.0,
+        24.0
+      ],
+      [
+        78.5,
+        12.5
+      ],
+      [
+        23.0,
+        43.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Signature indigenous paternal lineage of South Asia, carried across the subcontinent and later into Europe via the medieval Romani migration."
+  },
+  {
+    "id": "I1",
+    "type": "Y-DNA",
+    "origin_region": "Northern Europe / Scandinavia",
+    "origin_coords": [
+      21.0,
+      45.0
+    ],
+    "estimated_age_ybp": 27000,
+    "key_snps": [
+      {
+        "name": "M253",
+        "rsid": "rs9341296",
+        "derived": "T"
+      },
+      {
+        "name": "DF29",
+        "rsid": "rs34276300",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Balkans / Danubian Basin",
+        "lng": 21.0,
+        "lat": 45.0,
+        "date_label": "~27,000 BP",
+        "clade_stage": "I (M170)"
+      },
+      {
+        "label": "Northern Germany / Jutland",
+        "lng": 10.0,
+        "lat": 54.5,
+        "date_label": "~4,600 BP",
+        "clade_stage": "I1 (M253)"
+      },
+      {
+        "label": "Scandinavia (Sweden / Norway)",
+        "lng": 15.0,
+        "lat": 59.5,
+        "date_label": "~4,200 BP",
+        "clade_stage": "I1a (DF29)"
+      },
+      {
+        "label": "British Isles & Normandy",
+        "lng": -1.5,
+        "lat": 53.5,
+        "date_label": "~1,400 BP",
+        "clade_stage": "I1a1 (Z58 / Z63)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        21.0,
+        45.0
+      ],
+      [
+        10.0,
+        54.5
+      ],
+      [
+        15.0,
+        59.5
+      ],
+      [
+        -1.5,
+        53.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Nordic and Germanic paternal lineage that survived the Ice Age in Europe and expanded rapidly across Scandinavia, Britain, and Northern Europe in the Bronze Age."
+  },
+  {
+    "id": "I2",
+    "type": "Y-DNA",
+    "origin_region": "Southeastern & Central Europe",
+    "origin_coords": [
+      19.0,
+      46.0
+    ],
+    "estimated_age_ybp": 27000,
+    "key_snps": [
+      {
+        "name": "M438",
+        "rsid": "rs17307294",
+        "derived": "A"
+      },
+      {
+        "name": "L460",
+        "rsid": "rs376646624",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Central / SE Europe",
+        "lng": 19.0,
+        "lat": 46.0,
+        "date_label": "~27,000 BP",
+        "clade_stage": "I2 (M438)"
+      },
+      {
+        "label": "Sardinia (I2a1a-M26)",
+        "lng": 9.0,
+        "lat": 40.1,
+        "date_label": "~12,000 BP",
+        "clade_stage": "I2a1a (M26)"
+      },
+      {
+        "label": "Carpathian / Dniester Basin",
+        "lng": 25.0,
+        "lat": 48.5,
+        "date_label": "~6,000 BP",
+        "clade_stage": "I2a1b (L621)"
+      },
+      {
+        "label": "Western Balkans (Dinaric)",
+        "lng": 17.8,
+        "lat": 43.8,
+        "date_label": "~1,800 BP",
+        "clade_stage": "I2a1b (Y3120)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        19.0,
+        46.0
+      ],
+      [
+        9.0,
+        40.1
+      ],
+      [
+        25.0,
+        48.5
+      ],
+      [
+        17.8,
+        43.8
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Major Paleolithic/Mesolithic European hunter-gatherer lineage (WHG), today peaking in the Western Balkans (Dinaric Alps) and Sardinia."
+  },
+  {
+    "id": "J1",
+    "type": "Y-DNA",
+    "origin_region": "Eastern Anatolia / Caucasus / Arabia",
+    "origin_coords": [
+      44.0,
+      40.5
+    ],
+    "estimated_age_ybp": 31000,
+    "key_snps": [
+      {
+        "name": "M267",
+        "rsid": "rs9341313",
+        "derived": "T"
+      },
+      {
+        "name": "P58",
+        "rsid": "rs2032652",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Caucasus / Eastern Anatolia",
+        "lng": 44.0,
+        "lat": 40.5,
+        "date_label": "~31,000 BP",
+        "clade_stage": "J1 (M267)"
+      },
+      {
+        "label": "Upper Mesopotamia / Zagros",
+        "lng": 43.5,
+        "lat": 36.5,
+        "date_label": "~18,000 BP",
+        "clade_stage": "J1a2 (Z1828)"
+      },
+      {
+        "label": "Levant & Syria",
+        "lng": 36.5,
+        "lat": 33.5,
+        "date_label": "~9,500 BP",
+        "clade_stage": "J1a2b (P58)"
+      },
+      {
+        "label": "Arabian Peninsula (Hijaz / Yemen)",
+        "lng": 44.0,
+        "lat": 21.0,
+        "date_label": "~5,500 BP",
+        "clade_stage": "J-FGC11 / L222"
+      },
+      {
+        "label": "North Africa & Maghreb",
+        "lng": 10.0,
+        "lat": 33.5,
+        "date_label": "~1,300 BP",
+        "clade_stage": "J1-P58 (Arab)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        44.0,
+        40.5
+      ],
+      [
+        43.5,
+        36.5
+      ],
+      [
+        36.5,
+        33.5
+      ],
+      [
+        44.0,
+        21.0
+      ],
+      [
+        10.0,
+        33.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "arab_expansion"
+    ],
+    "summary": "Major West Asian and Semitic paternal lineage originating near the Caucasus/Zagros, expanding across the Levant, Arabian Peninsula, and North Africa."
+  },
+  {
+    "id": "J2",
+    "type": "Y-DNA",
+    "origin_region": "Northern Fertile Crescent / Caucasus",
+    "origin_coords": [
+      45.0,
+      39.5
+    ],
+    "estimated_age_ybp": 31000,
+    "key_snps": [
+      {
+        "name": "M172",
+        "rsid": "rs2032604",
+        "derived": "G"
+      },
+      {
+        "name": "M410",
+        "rsid": "rs2032609",
+        "derived": "G"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Caucasus / Northern Zagros",
+        "lng": 45.0,
+        "lat": 39.5,
+        "date_label": "~31,000 BP",
+        "clade_stage": "J2 (M172)"
+      },
+      {
+        "label": "Anatolia & Levant",
+        "lng": 35.0,
+        "lat": 37.5,
+        "date_label": "~16,000 BP",
+        "clade_stage": "J2a (M410)"
+      },
+      {
+        "label": "Aegean & Italy",
+        "lng": 23.5,
+        "lat": 38.0,
+        "date_label": "~8,000 BP",
+        "clade_stage": "J2a1 (L26)"
+      },
+      {
+        "label": "Iranian Plateau",
+        "lng": 53.0,
+        "lat": 32.5,
+        "date_label": "~10,000 BP",
+        "clade_stage": "J2b (M12 / M241)"
+      },
+      {
+        "label": "Indus Valley & Gujarat",
+        "lng": 71.5,
+        "lat": 23.5,
+        "date_label": "~4,500 BP",
+        "clade_stage": "J2a / J2b2 (Z2432)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        45.0,
+        39.5
+      ],
+      [
+        35.0,
+        37.5
+      ],
+      [
+        23.5,
+        38.0
+      ],
+      [
+        53.0,
+        32.5
+      ],
+      [
+        71.5,
+        23.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indian_ocean_trade"
+    ],
+    "summary": "Key Neolithic, Bronze Age, and maritime trade lineage of the Caucasus, Anatolia, Iran, Mediterranean (Minoans, Phoenicians, Greeks), and South Asia."
+  },
+  {
+    "id": "L",
+    "type": "Y-DNA",
+    "origin_region": "Iranian Plateau / Indus Valley",
+    "origin_coords": [
+      54.0,
+      31.5
+    ],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      {
+        "name": "M20",
+        "rsid": "rs2032631",
+        "derived": "G"
+      },
+      {
+        "name": "M11",
+        "rsid": "rs2032613",
+        "derived": "G"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Iranian Plateau / Zagros",
+        "lng": 54.0,
+        "lat": 31.5,
+        "date_label": "~42,000 BP",
+        "clade_stage": "LT (L298)"
+      },
+      {
+        "label": "Balochistan / Mehrgarh",
+        "lng": 67.6,
+        "lat": 29.4,
+        "date_label": "~25,000 BP",
+        "clade_stage": "L (M20)"
+      },
+      {
+        "label": "Indus Valley (Mohenjo-daro)",
+        "lng": 68.1,
+        "lat": 27.3,
+        "date_label": "~12,000 BP",
+        "clade_stage": "L1a (M27 / M76)"
+      },
+      {
+        "label": "Gujarat & South India",
+        "lng": 76.5,
+        "lat": 14.5,
+        "date_label": "~6,000 BP",
+        "clade_stage": "L1a1 (M27)"
+      },
+      {
+        "label": "Caucasus & Anatolia",
+        "lng": 43.0,
+        "lat": 41.0,
+        "date_label": "~8,000 BP",
+        "clade_stage": "L1b (M317)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        54.0,
+        31.5
+      ],
+      [
+        67.6,
+        29.4
+      ],
+      [
+        68.1,
+        27.3
+      ],
+      [
+        76.5,
+        14.5
+      ],
+      [
+        43.0,
+        41.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indian_ocean_trade"
+    ],
+    "summary": "Ancient West-to-South Asian paternal lineage strongly linked to the Indus Valley Civilization (Harappa), Balochistan, Gujarat, and South India."
+  },
+  {
+    "id": "L1",
+    "type": "Y-DNA",
+    "origin_region": "Indus Valley & Balochistan",
+    "origin_coords": [
+      59.0,
+      30.5
+    ],
+    "estimated_age_ybp": 25000,
+    "key_snps": [
+      {
+        "name": "M22",
+        "rsid": "rs2032617",
+        "derived": "G"
+      },
+      {
+        "name": "M27",
+        "rsid": "rs2032634",
+        "derived": "G"
+      },
+      {
+        "name": "M357",
+        "rsid": "rs34126399",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Eastern Iranian Plateau",
+        "lng": 59.0,
+        "lat": 30.5,
+        "date_label": "~25,000 BP",
+        "clade_stage": "L1 (M22)"
+      },
+      {
+        "label": "Indus Valley / Punjab",
+        "lng": 71.5,
+        "lat": 29.5,
+        "date_label": "~14,000 BP",
+        "clade_stage": "L1a2 (M357)"
+      },
+      {
+        "label": "Gujarat & Konkan",
+        "lng": 72.8,
+        "lat": 21.5,
+        "date_label": "~9,000 BP",
+        "clade_stage": "L1a1 (M27)"
+      },
+      {
+        "label": "Tamil Nadu & Deccan",
+        "lng": 78.5,
+        "lat": 12.0,
+        "date_label": "~6,500 BP",
+        "clade_stage": "L1a1 (Dravidian)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        59.0,
+        30.5
+      ],
+      [
+        71.5,
+        29.5
+      ],
+      [
+        72.8,
+        21.5
+      ],
+      [
+        78.5,
+        12.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indian_ocean_trade"
+    ],
+    "summary": "Primary branch of haplogroup L, peaking in South India, Gujarat, Punjab, and Pakistan (L1a1-M27, L1a2-M357) with West Asian L1b-M317."
+  },
+  {
+    "id": "N",
+    "type": "Y-DNA",
+    "origin_region": "East / Southeast Asia to Siberia",
+    "origin_coords": [
+      112.0,
+      29.0
+    ],
+    "estimated_age_ybp": 37000,
+    "key_snps": [
+      {
+        "name": "M231",
+        "rsid": "rs9341278",
+        "derived": "A"
+      },
+      {
+        "name": "F1206",
+        "rsid": "rs757653555",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southern / Central China",
+        "lng": 112.0,
+        "lat": 29.0,
+        "date_label": "~37,000 BP",
+        "clade_stage": "NO (M214)"
+      },
+      {
+        "label": "Manchuria / Liao River",
+        "lng": 122.0,
+        "lat": 43.0,
+        "date_label": "~21,000 BP",
+        "clade_stage": "N (M231)"
+      },
+      {
+        "label": "Lake Baikal / Yakutia",
+        "lng": 115.0,
+        "lat": 58.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "N1a (F1206)"
+      },
+      {
+        "label": "Ural Mountains",
+        "lng": 60.0,
+        "lat": 60.0,
+        "date_label": "~6,500 BP",
+        "clade_stage": "N1a1 (Tat / M46)"
+      },
+      {
+        "label": "Finland & Baltic",
+        "lng": 25.0,
+        "lat": 61.5,
+        "date_label": "~4,000 BP",
+        "clade_stage": "N1a1a1a (L392)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        112.0,
+        29.0
+      ],
+      [
+        122.0,
+        43.0
+      ],
+      [
+        115.0,
+        58.0
+      ],
+      [
+        60.0,
+        60.0
+      ],
+      [
+        25.0,
+        61.5
+      ]
+    ],
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Trans-Eurasian boreal lineage originating in East Asia and migrating counter-clockwise across Siberia, the Urals, Finland, and the Baltic."
   },
   {
     "id": "N1",
     "type": "Y-DNA",
-    "origin_region": "Northeast Asia / Southern Siberia",
-    "origin_coords": [118.0, 46.0],
+    "origin_region": "Northern China / Siberia",
+    "origin_coords": [
+      121.0,
+      42.5
+    ],
     "estimated_age_ybp": 21000,
     "key_snps": [
-      { "name": "M231", "rsid": "rs9341278", "derived": "A" },
-      { "name": "Tat/M46", "rsid": "rs34442126", "derived": "C" }
+      {
+        "name": "Z4762",
+        "rsid": "rs752908926",
+        "derived": "T"
+      },
+      {
+        "name": "M46",
+        "rsid": "rs34442126",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Northeast China",
+        "lng": 121.0,
+        "lat": 42.5,
+        "date_label": "~21,000 BP",
+        "clade_stage": "N1 (Z4762)"
+      },
+      {
+        "label": "Central Siberia (Baikal)",
+        "lng": 108.0,
+        "lat": 56.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "N1a1 (M46)"
+      },
+      {
+        "label": "West Siberia / Urals",
+        "lng": 62.0,
+        "lat": 59.5,
+        "date_label": "~6,000 BP",
+        "clade_stage": "N1a1a (M178)"
+      },
+      {
+        "label": "Fennoscandia & Baltic",
+        "lng": 24.8,
+        "lat": 60.5,
+        "date_label": "~3,800 BP",
+        "clade_stage": "N1a1a1a1 (VL29)"
+      }
     ],
     "dispersal_waypoints": [
-      [118.0, 46.0],
-      [104.0, 56.0],
-      [82.0, 61.0],
-      [58.0, 61.5],
-      [34.0, 62.0],
-      [25.0, 61.0]
+      [
+        121.0,
+        42.5
+      ],
+      [
+        108.0,
+        56.0
+      ],
+      [
+        62.0,
+        59.5
+      ],
+      [
+        24.8,
+        60.5
+      ]
     ],
-    "linked_migration_ids": ["turkic-steppe-migrations"],
-    "summary": "Y-DNA haplogroup N1 (M231/Tat) expanded westward across the northern Eurasian taiga from Northeast Asia to the Urals, Fennoscandia, and the Baltic, strongly correlating with Uralic-speaking populations."
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Dominant Uralic and Siberian paternal lineage connecting Yakuts, Finno-Ugric peoples, Balts, and northern Russians."
   },
   {
-    "id": "H",
-    "type": "mtDNA",
-    "origin_region": "Southwest Asia / Near East",
-    "origin_coords": [41.0, 35.0],
-    "estimated_age_ybp": 25000,
+    "id": "O",
+    "type": "Y-DNA",
+    "origin_region": "East & Southeast Asia",
+    "origin_coords": [
+      103.0,
+      24.0
+    ],
+    "estimated_age_ybp": 36000,
     "key_snps": [
-      { "name": "7028C", "rsid": "rs2015062", "derived": "C" },
-      { "name": "2706A", "rsid": "rs2854128", "derived": "A" }
+      {
+        "name": "M175",
+        "rsid": "rs2032678",
+        "derived": "T"
+      },
+      {
+        "name": "M122",
+        "rsid": "rs2032637",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southwest China / Indochina",
+        "lng": 103.0,
+        "lat": 24.0,
+        "date_label": "~36,000 BP",
+        "clade_stage": "O (M175)"
+      },
+      {
+        "label": "Yangtze River Basin",
+        "lng": 116.0,
+        "lat": 30.5,
+        "date_label": "~24,000 BP",
+        "clade_stage": "O1a (M119)"
+      },
+      {
+        "label": "Yellow River Valley",
+        "lng": 113.0,
+        "lat": 35.0,
+        "date_label": "~20,000 BP",
+        "clade_stage": "O2 (M122)"
+      },
+      {
+        "label": "Taiwan & Island SE Asia",
+        "lng": 121.0,
+        "lat": 23.5,
+        "date_label": "~5,000 BP",
+        "clade_stage": "O1a (Austronesian)"
+      },
+      {
+        "label": "Korea & Japan",
+        "lng": 128.0,
+        "lat": 36.5,
+        "date_label": "~3,500 BP",
+        "clade_stage": "O1b2 (M176)"
+      }
     ],
     "dispersal_waypoints": [
-      [41.0, 35.0],
-      [30.0, 40.0],
-      [18.0, 46.0],
-      [8.0, 48.5],
-      [-3.0, 41.0]
+      [
+        103.0,
+        24.0
+      ],
+      [
+        116.0,
+        30.5
+      ],
+      [
+        113.0,
+        35.0
+      ],
+      [
+        121.0,
+        23.5
+      ],
+      [
+        128.0,
+        36.5
+      ]
     ],
-    "linked_migration_ids": ["indo-european-steppe"],
-    "summary": "Mitochondrial haplogroup H is the most frequent maternal lineage in modern Europe (~40%), expanding from Southwest Asia into Europe through post-glacial refugia, Neolithic farmers, and Bronze Age migrations."
+    "linked_migration_ids": [
+      "austronesian_expansion"
+    ],
+    "summary": "Predominant paternal macro-haplogroup of East and Southeast Asia, driving both Yellow River Sino-Tibetan (O2) and Yangtze/Austronesian (O1) expansions."
   },
   {
-    "id": "U5",
-    "type": "mtDNA",
-    "origin_region": "Western Eurasia / Paleolithic Europe",
-    "origin_coords": [26.0, 48.0],
-    "estimated_age_ybp": 30000,
+    "id": "O2",
+    "type": "Y-DNA",
+    "origin_region": "Yellow River & East Asia",
+    "origin_coords": [
+      104.0,
+      26.0
+    ],
+    "estimated_age_ybp": 28000,
     "key_snps": [
-      { "name": "16270T", "rsid": "rs3937033", "derived": "T" },
-      { "name": "3197C", "rsid": "rs2853516", "derived": "C" }
+      {
+        "name": "M122",
+        "rsid": "rs2032637",
+        "derived": "C"
+      },
+      {
+        "name": "M134",
+        "rsid": "rs2032638",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southwest China",
+        "lng": 104.0,
+        "lat": 26.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "O2 (M122)"
+      },
+      {
+        "label": "Yellow River (Central Plains)",
+        "lng": 113.5,
+        "lat": 35.0,
+        "date_label": "~12,000 BP",
+        "clade_stage": "O2a2b (M134)"
+      },
+      {
+        "label": "South China & Vietnam",
+        "lng": 113.0,
+        "lat": 23.0,
+        "date_label": "~5,500 BP",
+        "clade_stage": "O2a1 (L127)"
+      },
+      {
+        "label": "Tibetan Plateau",
+        "lng": 94.0,
+        "lat": 30.0,
+        "date_label": "~5,000 BP",
+        "clade_stage": "O2a2b1 (M117)"
+      },
+      {
+        "label": "Korean Peninsula",
+        "lng": 127.5,
+        "lat": 37.0,
+        "date_label": "~3,500 BP",
+        "clade_stage": "O2a2b1a (F444)"
+      }
     ],
     "dispersal_waypoints": [
-      [26.0, 48.0],
-      [16.0, 52.0],
-      [15.0, 62.0],
-      [26.0, 67.0]
+      [
+        104.0,
+        26.0
+      ],
+      [
+        113.5,
+        35.0
+      ],
+      [
+        113.0,
+        23.0
+      ],
+      [
+        94.0,
+        30.0
+      ],
+      [
+        127.5,
+        37.0
+      ]
     ],
-    "linked_migration_ids": ["indo-european-steppe"],
-    "summary": "Mitochondrial haplogroup U5 is the oldest major maternal lineage indigenous to Europe, dominant among Mesolithic European hunter-gatherers and remaining at its highest modern frequencies in Sámi and northern European populations."
+    "linked_migration_ids": [
+      "austronesian_expansion"
+    ],
+    "summary": "Largest paternal lineage in East Asia, closely associated with Neolithic Yellow River millet farmers and the spread of Sino-Tibetan languages."
   },
   {
-    "id": "M",
-    "type": "mtDNA",
-    "origin_region": "South Asia / Coastal Southern Route",
-    "origin_coords": [74.0, 22.0],
-    "estimated_age_ybp": 60000,
+    "id": "Q",
+    "type": "Y-DNA",
+    "origin_region": "Southern Siberia / Central Asia",
+    "origin_coords": [
+      88.0,
+      52.0
+    ],
+    "estimated_age_ybp": 31000,
     "key_snps": [
-      { "name": "10400T", "rsid": "rs28358278", "derived": "T" },
-      { "name": "489C", "rsid": "rs28625645", "derived": "C" }
+      {
+        "name": "M242",
+        "rsid": "rs8179021",
+        "derived": "T"
+      },
+      {
+        "name": "M3",
+        "rsid": "rs3894",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Altai / Southern Siberia",
+        "lng": 88.0,
+        "lat": 52.0,
+        "date_label": "~31,000 BP",
+        "clade_stage": "Q (M242)"
+      },
+      {
+        "label": "Northeast Siberia / Beringia",
+        "lng": 168.0,
+        "lat": 65.5,
+        "date_label": "~20,000 BP",
+        "clade_stage": "Q1b1a (L54)"
+      },
+      {
+        "label": "Alaska & Yukon",
+        "lng": -148.0,
+        "lat": 63.0,
+        "date_label": "~16,000 BP",
+        "clade_stage": "Q1b1a1a (M3)"
+      },
+      {
+        "label": "Mesoamerica",
+        "lng": -99.0,
+        "lat": 19.5,
+        "date_label": "~13,500 BP",
+        "clade_stage": "Q-M3"
+      },
+      {
+        "label": "Andes & Amazonia",
+        "lng": -72.0,
+        "lat": -13.5,
+        "date_label": "~12,000 BP",
+        "clade_stage": "Q-M3 / M848"
+      }
     ],
     "dispersal_waypoints": [
-      [44.0, 13.0],
-      [65.0, 24.5],
-      [76.0, 20.0],
-      [96.0, 18.0],
-      [115.0, 26.0],
-      [130.0, -5.0]
+      [
+        88.0,
+        52.0
+      ],
+      [
+        168.0,
+        65.5
+      ],
+      [
+        -148.0,
+        63.0
+      ],
+      [
+        -99.0,
+        19.5
+      ],
+      [
+        -72.0,
+        -13.5
+      ]
     ],
-    "linked_migration_ids": ["out-of-africa", "austronesian-maritime"],
-    "summary": "Mitochondrial macro-haplogroup M is one of the two foundational Out-of-Africa maternal lineages (alongside N), showing extraordinary deep diversity in South Asia and radiating across East Asia, Southeast Asia, Oceania, and the Americas."
+    "linked_migration_ids": [
+      "beringia_americas"
+    ],
+    "summary": "Siberian-origin lineage that crossed Beringia to become the foundational paternal ancestry of Indigenous peoples across North, Central, and South America."
+  },
+  {
+    "id": "Q1a",
+    "type": "Y-DNA",
+    "origin_region": "Siberia & Beringia",
+    "origin_coords": [
+      89.0,
+      52.0
+    ],
+    "estimated_age_ybp": 28000,
+    "key_snps": [
+      {
+        "name": "F1096",
+        "rsid": "rs759929140",
+        "derived": "T"
+      },
+      {
+        "name": "M120",
+        "rsid": "rs2032615",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Altai-Sayan Region",
+        "lng": 89.0,
+        "lat": 52.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "Q1a (F1096)"
+      },
+      {
+        "label": "Northern China / Mongolia",
+        "lng": 110.0,
+        "lat": 42.0,
+        "date_label": "~15,000 BP",
+        "clade_stage": "Q1a1 (M120)"
+      },
+      {
+        "label": "Chukotka / Bering Strait",
+        "lng": 172.0,
+        "lat": 65.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "Q1a1a (B143)"
+      },
+      {
+        "label": "Greenland & Arctic",
+        "lng": -52.0,
+        "lat": 67.0,
+        "date_label": "~4,500 BP",
+        "clade_stage": "Q1a1a (Paleo-Eskimo)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        89.0,
+        52.0
+      ],
+      [
+        110.0,
+        42.0
+      ],
+      [
+        172.0,
+        65.0
+      ],
+      [
+        -52.0,
+        67.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "beringia_americas"
+    ],
+    "summary": "Siberian and East Asian branch of Q-M242 alongside Beringian Q1b-M346/M3."
+  },
+  {
+    "id": "R1a",
+    "type": "Y-DNA",
+    "origin_region": "Pontic-Caspian Steppe",
+    "origin_coords": [
+      56.0,
+      54.0
+    ],
+    "estimated_age_ybp": 22800,
+    "key_snps": [
+      {
+        "name": "M420",
+        "rsid": "rs17250535",
+        "derived": "A"
+      },
+      {
+        "name": "M417",
+        "rsid": "rs17316771",
+        "derived": "G"
+      },
+      {
+        "name": "Z93",
+        "rsid": "rs566323605",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Eurasian Steppe / Urals",
+        "lng": 56.0,
+        "lat": 54.0,
+        "date_label": "~22,800 BP",
+        "clade_stage": "R1a (M420)"
+      },
+      {
+        "label": "Pontic-Caspian Steppe",
+        "lng": 42.0,
+        "lat": 49.0,
+        "date_label": "~5,800 BP",
+        "clade_stage": "R1a1a1 (M417)"
+      },
+      {
+        "label": "Central / Eastern Europe (Corded Ware)",
+        "lng": 20.0,
+        "lat": 52.0,
+        "date_label": "~4,800 BP",
+        "clade_stage": "R-Z282"
+      },
+      {
+        "label": "Southern Urals (Sintashta)",
+        "lng": 60.5,
+        "lat": 52.5,
+        "date_label": "~4,100 BP",
+        "clade_stage": "R-Z93"
+      },
+      {
+        "label": "Central Asia (Andronovo / BMAC)",
+        "lng": 66.0,
+        "lat": 39.5,
+        "date_label": "~3,700 BP",
+        "clade_stage": "R-Z94 / L657"
+      },
+      {
+        "label": "Indus & Gangetic Plain",
+        "lng": 76.5,
+        "lat": 29.0,
+        "date_label": "~3,400 BP",
+        "clade_stage": "R1a-L657 / Y2"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        56.0,
+        54.0
+      ],
+      [
+        42.0,
+        49.0
+      ],
+      [
+        20.0,
+        52.0
+      ],
+      [
+        60.5,
+        52.5
+      ],
+      [
+        66.0,
+        39.5
+      ],
+      [
+        76.5,
+        29.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Flagship Indo-European Steppe lineage expanding west into Eastern/Central Europe (Corded Ware, Z282) and east via Sintashta into Central and South Asia (Z93)."
+  },
+  {
+    "id": "R1b",
+    "type": "Y-DNA",
+    "origin_region": "Pontic-Caspian Steppe / Western Eurasia",
+    "origin_coords": [
+      44.0,
+      46.0
+    ],
+    "estimated_age_ybp": 22800,
+    "key_snps": [
+      {
+        "name": "M343",
+        "rsid": "rs9786184",
+        "derived": "A"
+      },
+      {
+        "name": "M269",
+        "rsid": "rs9786153",
+        "derived": "G"
+      },
+      {
+        "name": "L51",
+        "rsid": "rs9786076",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Northern Italy / Caucasus (Villabruna)",
+        "lng": 44.0,
+        "lat": 46.0,
+        "date_label": "~22,800 BP",
+        "clade_stage": "R1b (M343)"
+      },
+      {
+        "label": "Pontic-Caspian Steppe (Yamnaya)",
+        "lng": 47.0,
+        "lat": 50.0,
+        "date_label": "~6,400 BP",
+        "clade_stage": "R1b1a1b (M269)"
+      },
+      {
+        "label": "Danube & Central Europe",
+        "lng": 16.0,
+        "lat": 48.0,
+        "date_label": "~4,800 BP",
+        "clade_stage": "R-L51"
+      },
+      {
+        "label": "Rhine & Low Countries (Bell Beaker)",
+        "lng": 6.0,
+        "lat": 51.0,
+        "date_label": "~4,500 BP",
+        "clade_stage": "R-P312 & R-U106"
+      },
+      {
+        "label": "British Isles & Iberia",
+        "lng": -4.0,
+        "lat": 53.0,
+        "date_label": "~4,200 BP",
+        "clade_stage": "R-L21 / DF27"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        44.0,
+        46.0
+      ],
+      [
+        47.0,
+        50.0
+      ],
+      [
+        16.0,
+        48.0
+      ],
+      [
+        6.0,
+        51.0
+      ],
+      [
+        -4.0,
+        53.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Predominant paternal lineage of Western Europe (L51 / P312 / U106), propelled from the Yamnaya Steppe via Bell Beaker migrations, with an ancient African branch (V88)."
+  },
+  {
+    "id": "R2",
+    "type": "Y-DNA",
+    "origin_region": "Central Asia / Iranian Plateau to South Asia",
+    "origin_coords": [
+      65.0,
+      38.0
+    ],
+    "estimated_age_ybp": 28000,
+    "key_snps": [
+      {
+        "name": "M479",
+        "rsid": "rs372157627",
+        "derived": "T"
+      },
+      {
+        "name": "M124",
+        "rsid": "rs2032674",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Central Asia / Bactria",
+        "lng": 65.0,
+        "lat": 38.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "R2 (M479)"
+      },
+      {
+        "label": "Eastern Iranian Plateau",
+        "lng": 59.0,
+        "lat": 32.0,
+        "date_label": "~18,000 BP",
+        "clade_stage": "R2a (M124)"
+      },
+      {
+        "label": "Indus & Gangetic Plains",
+        "lng": 77.0,
+        "lat": 27.5,
+        "date_label": "~10,000 BP",
+        "clade_stage": "R2a-L295"
+      },
+      {
+        "label": "South India & Bengal",
+        "lng": 82.0,
+        "lat": 18.0,
+        "date_label": "~5,500 BP",
+        "clade_stage": "R2a (South Asian)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        65.0,
+        38.0
+      ],
+      [
+        59.0,
+        32.0
+      ],
+      [
+        77.0,
+        27.5
+      ],
+      [
+        82.0,
+        18.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Ancient South and Central Asian sister clade to R1, concentrated across the Indian Subcontinent, Iran, and Central Asia."
+  },
+  {
+    "id": "T",
+    "type": "Y-DNA",
+    "origin_region": "Fertile Crescent / Western Asia",
+    "origin_coords": [
+      43.0,
+      36.5
+    ],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      {
+        "name": "M184",
+        "rsid": "rs2032601",
+        "derived": "A"
+      },
+      {
+        "name": "M70",
+        "rsid": "rs2032673",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Northern Fertile Crescent",
+        "lng": 43.0,
+        "lat": 36.5,
+        "date_label": "~42,000 BP",
+        "clade_stage": "LT / T (M184)"
+      },
+      {
+        "label": "Levant & Egypt",
+        "lng": 34.5,
+        "lat": 31.0,
+        "date_label": "~20,000 BP",
+        "clade_stage": "T1a (M70)"
+      },
+      {
+        "label": "Horn of Africa (Somalia)",
+        "lng": 46.0,
+        "lat": 7.5,
+        "date_label": "~10,000 BP",
+        "clade_stage": "T1a1a (L208)"
+      },
+      {
+        "label": "Mediterranean & Iberia",
+        "lng": 12.0,
+        "lat": 41.0,
+        "date_label": "~7,000 BP",
+        "clade_stage": "T1a2 (L131)"
+      },
+      {
+        "label": "Arabian Sea / Western India",
+        "lng": 72.5,
+        "lat": 22.0,
+        "date_label": "~4,500 BP",
+        "clade_stage": "T1a (Indian Ocean)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        43.0,
+        36.5
+      ],
+      [
+        34.5,
+        31.0
+      ],
+      [
+        46.0,
+        7.5
+      ],
+      [
+        12.0,
+        41.0
+      ],
+      [
+        72.5,
+        22.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indian_ocean_trade"
+    ],
+    "summary": "Sister clade to L under LT, dispersing from the Fertile Crescent into the Horn of Africa (Somali/Ethiopian), Arabia, Europe, and Gujarat/South Asia."
+  },
+  {
+    "id": "L0",
+    "type": "mtDNA",
+    "origin_region": "Southern & Eastern Africa",
+    "origin_coords": [
+      24.0,
+      -18.0
+    ],
+    "estimated_age_ybp": 150000,
+    "key_snps": [
+      {
+        "name": "263G",
+        "rsid": "mt263",
+        "derived": "G"
+      },
+      {
+        "name": "1048T",
+        "rsid": "mt1048",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southern / Central Africa",
+        "lng": 24.0,
+        "lat": -18.0,
+        "date_label": "~150,000 BP",
+        "clade_stage": "mtMRCA -> L0"
+      },
+      {
+        "label": "Kalahari Basin",
+        "lng": 21.5,
+        "lat": -22.5,
+        "date_label": "~120,000 BP",
+        "clade_stage": "L0d / L0k"
+      },
+      {
+        "label": "East African Rift",
+        "lng": 35.5,
+        "lat": -4.0,
+        "date_label": "~90,000 BP",
+        "clade_stage": "L0a / L0f"
+      },
+      {
+        "label": "Horn of Africa & Arabia",
+        "lng": 43.0,
+        "lat": 13.0,
+        "date_label": "~25,000 BP",
+        "clade_stage": "L0a2"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        24.0,
+        -18.0
+      ],
+      [
+        21.5,
+        -22.5
+      ],
+      [
+        35.5,
+        -4.0
+      ],
+      [
+        43.0,
+        13.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Deepest basal human maternal lineage, highest among Southern African Khoisan and East African Sandawe communities."
+  },
+  {
+    "id": "L1",
+    "type": "mtDNA",
+    "origin_region": "Central & West Africa",
+    "origin_coords": [
+      19.0,
+      1.5
+    ],
+    "estimated_age_ybp": 130000,
+    "key_snps": [
+      {
+        "name": "3666A",
+        "rsid": "mt3666",
+        "derived": "A"
+      },
+      {
+        "name": "7055G",
+        "rsid": "mt7055",
+        "derived": "G"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Central African Basin",
+        "lng": 19.0,
+        "lat": 1.5,
+        "date_label": "~130,000 BP",
+        "clade_stage": "L1'2'3'4'5'6 -> L1"
+      },
+      {
+        "label": "Congo Rainforest",
+        "lng": 22.0,
+        "lat": 0.0,
+        "date_label": "~85,000 BP",
+        "clade_stage": "L1c"
+      },
+      {
+        "label": "West Africa (Senegal / Nigeria)",
+        "lng": 4.0,
+        "lat": 9.0,
+        "date_label": "~35,000 BP",
+        "clade_stage": "L1b"
+      },
+      {
+        "label": "Southern Africa",
+        "lng": 25.0,
+        "lat": -22.0,
+        "date_label": "~2,500 BP",
+        "clade_stage": "L1c3"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        19.0,
+        1.5
+      ],
+      [
+        22.0,
+        0.0
+      ],
+      [
+        4.0,
+        9.0
+      ],
+      [
+        25.0,
+        -22.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa",
+      "bantu_expansion"
+    ],
+    "summary": "Ancient Central and West African maternal lineage deeply rooted among rainforest hunter-gatherers (L1c) and Bantu-speaking populations (L1b)."
+  },
+  {
+    "id": "L2",
+    "type": "mtDNA",
+    "origin_region": "West & Central Africa",
+    "origin_coords": [
+      28.0,
+      4.0
+    ],
+    "estimated_age_ybp": 90000,
+    "key_snps": [
+      {
+        "name": "2416C",
+        "rsid": "mt2416",
+        "derived": "C"
+      },
+      {
+        "name": "8206A",
+        "rsid": "mt8206",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East / Central Africa",
+        "lng": 28.0,
+        "lat": 4.0,
+        "date_label": "~90,000 BP",
+        "clade_stage": "L2 (2416C)"
+      },
+      {
+        "label": "West Africa (Sahel)",
+        "lng": -2.0,
+        "lat": 13.0,
+        "date_label": "~55,000 BP",
+        "clade_stage": "L2b / L2c"
+      },
+      {
+        "label": "Great Lakes & East Africa",
+        "lng": 34.0,
+        "lat": -1.5,
+        "date_label": "~30,000 BP",
+        "clade_stage": "L2a1"
+      },
+      {
+        "label": "Southern Africa",
+        "lng": 27.0,
+        "lat": -25.0,
+        "date_label": "~2,000 BP",
+        "clade_stage": "L2a (Bantu)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        28.0,
+        4.0
+      ],
+      [
+        -2.0,
+        13.0
+      ],
+      [
+        34.0,
+        -1.5
+      ],
+      [
+        27.0,
+        -25.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "bantu_expansion"
+    ],
+    "summary": "Most widespread Sub-Saharan African maternal macro-haplogroup, carried across Africa during Holocene Saharan and Bantu migrations."
   },
   {
     "id": "L3",
     "type": "mtDNA",
     "origin_region": "East Africa",
-    "origin_coords": [37.5, 7.0],
+    "origin_coords": [
+      37.5,
+      4.0
+    ],
     "estimated_age_ybp": 70000,
     "key_snps": [
-      { "name": "10873C", "rsid": "rs2857284", "derived": "C" },
-      { "name": "16223T", "rsid": "rs2853513", "derived": "T" }
+      {
+        "name": "769A",
+        "rsid": "mt769",
+        "derived": "A"
+      },
+      {
+        "name": "1018A",
+        "rsid": "mt1018",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East African Rift",
+        "lng": 37.5,
+        "lat": 4.0,
+        "date_label": "~70,000 BP",
+        "clade_stage": "L3 (769A)"
+      },
+      {
+        "label": "Horn of Africa (Bab el-Mandeb)",
+        "lng": 42.5,
+        "lat": 12.0,
+        "date_label": "~65,000 BP",
+        "clade_stage": "L3 -> M & N"
+      },
+      {
+        "label": "Arabian Peninsula",
+        "lng": 49.0,
+        "lat": 16.5,
+        "date_label": "~60,000 BP",
+        "clade_stage": "Out-of-Africa"
+      },
+      {
+        "label": "West & Central Africa",
+        "lng": 12.0,
+        "lat": 6.0,
+        "date_label": "~40,000 BP",
+        "clade_stage": "L3b / L3d / L3e"
+      }
     ],
     "dispersal_waypoints": [
-      [37.5, 7.0],
-      [43.0, 12.5],
-      [53.0, 17.5],
-      [25.0, 3.0],
-      [12.0, 4.0]
+      [
+        37.5,
+        4.0
+      ],
+      [
+        42.5,
+        12.0
+      ],
+      [
+        49.0,
+        16.5
+      ],
+      [
+        12.0,
+        6.0
+      ]
     ],
-    "linked_migration_ids": ["out-of-africa", "bantu-expansion"],
-    "summary": "Mitochondrial haplogroup L3 arose in East Africa ~70,000 years ago and is the direct maternal ancestor of both macro-haplogroups M and N—meaning all non-African maternal lineages descend from L3—while also spreading widely across Africa."
+    "linked_migration_ids": [
+      "out_of_africa",
+      "bantu_expansion"
+    ],
+    "summary": "Maternal ancestor of ALL non-African human populations via its daughter lineages M and N, while remaining abundant across Africa."
+  },
+  {
+    "id": "M",
+    "type": "mtDNA",
+    "origin_region": "South Asia / Indian Ocean Rim",
+    "origin_coords": [
+      42.5,
+      12.0
+    ],
+    "estimated_age_ybp": 60000,
+    "key_snps": [
+      {
+        "name": "489C",
+        "rsid": "mt489",
+        "derived": "C"
+      },
+      {
+        "name": "10400T",
+        "rsid": "mt10400",
+        "derived": "T"
+      },
+      {
+        "name": "14783C",
+        "rsid": "mt14783",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 42.5,
+        "lat": 12.0,
+        "date_label": "~65,000 BP",
+        "clade_stage": "L3"
+      },
+      {
+        "label": "Southern Arabia / Makran",
+        "lng": 58.0,
+        "lat": 23.0,
+        "date_label": "~60,000 BP",
+        "clade_stage": "M (10400T)"
+      },
+      {
+        "label": "Indian Subcontinent",
+        "lng": 76.5,
+        "lat": 21.0,
+        "date_label": "~52,000 BP",
+        "clade_stage": "M2 / M3 / M30"
+      },
+      {
+        "label": "Southeast Asia",
+        "lng": 104.0,
+        "lat": 14.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "M7 / M8"
+      },
+      {
+        "label": "East Asia & Siberia",
+        "lng": 118.0,
+        "lat": 38.0,
+        "date_label": "~38,000 BP",
+        "clade_stage": "C / D / G"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        42.5,
+        12.0
+      ],
+      [
+        58.0,
+        23.0
+      ],
+      [
+        76.5,
+        21.0
+      ],
+      [
+        104.0,
+        14.0
+      ],
+      [
+        118.0,
+        38.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa",
+      "austronesian_expansion"
+    ],
+    "summary": "Primary southern Out-of-Africa maternal macro-haplogroup; dominates South Asia (M2, M3, M30) and gave rise to East Asian/Amerindian C, D, G, Z."
+  },
+  {
+    "id": "N",
+    "type": "mtDNA",
+    "origin_region": "Arabian Peninsula / Western Asia",
+    "origin_coords": [
+      42.5,
+      12.0
+    ],
+    "estimated_age_ybp": 62000,
+    "key_snps": [
+      {
+        "name": "8701A",
+        "rsid": "mt8701",
+        "derived": "A"
+      },
+      {
+        "name": "9540T",
+        "rsid": "mt9540",
+        "derived": "T"
+      },
+      {
+        "name": "10873T",
+        "rsid": "mt10873",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Horn of Africa",
+        "lng": 42.5,
+        "lat": 12.0,
+        "date_label": "~65,000 BP",
+        "clade_stage": "L3"
+      },
+      {
+        "label": "Arabia / Persian Gulf",
+        "lng": 50.0,
+        "lat": 25.0,
+        "date_label": "~62,000 BP",
+        "clade_stage": "N (10873T)"
+      },
+      {
+        "label": "Iranian Plateau / Levant",
+        "lng": 48.0,
+        "lat": 33.0,
+        "date_label": "~55,000 BP",
+        "clade_stage": "N -> R / N1 / W / X"
+      },
+      {
+        "label": "Central & East Asia",
+        "lng": 95.0,
+        "lat": 38.0,
+        "date_label": "~42,000 BP",
+        "clade_stage": "N9 / A / Y"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        42.5,
+        12.0
+      ],
+      [
+        50.0,
+        25.0
+      ],
+      [
+        48.0,
+        33.0
+      ],
+      [
+        95.0,
+        38.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa"
+    ],
+    "summary": "Foundational Eurasian maternal macro-haplogroup that spawned R (and thereby H, U, J, T, K, B, F) as well as N1, I, W, X, and East Asian A."
+  },
+  {
+    "id": "R",
+    "type": "mtDNA",
+    "origin_region": "West / South Asia",
+    "origin_coords": [
+      52.0,
+      29.0
+    ],
+    "estimated_age_ybp": 58000,
+    "key_snps": [
+      {
+        "name": "12705C",
+        "rsid": "mt12705",
+        "derived": "C"
+      },
+      {
+        "name": "16223C",
+        "rsid": "mt16223",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Persian Gulf / Zagros",
+        "lng": 52.0,
+        "lat": 29.0,
+        "date_label": "~58,000 BP",
+        "clade_stage": "R (12705C)"
+      },
+      {
+        "label": "Indus & South Asia",
+        "lng": 73.0,
+        "lat": 24.0,
+        "date_label": "~48,000 BP",
+        "clade_stage": "R5 / R6 / R30"
+      },
+      {
+        "label": "Anatolia & Caucasus",
+        "lng": 40.0,
+        "lat": 40.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "U / HV / JT"
+      },
+      {
+        "label": "Southeast Asia",
+        "lng": 108.0,
+        "lat": 18.0,
+        "date_label": "~40,000 BP",
+        "clade_stage": "B / F / R9"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        52.0,
+        29.0
+      ],
+      [
+        73.0,
+        24.0
+      ],
+      [
+        40.0,
+        40.0
+      ],
+      [
+        108.0,
+        18.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa",
+      "neolithic_anatolia"
+    ],
+    "summary": "Prolific daughter of N that gave rise to West Eurasian HV/H, U/K, JT and South/East Asian R5, R6, B, and F."
+  },
+  {
+    "id": "U",
+    "type": "mtDNA",
+    "origin_region": "Western Asia / Caucasus",
+    "origin_coords": [
+      45.0,
+      36.0
+    ],
+    "estimated_age_ybp": 50000,
+    "key_snps": [
+      {
+        "name": "11467G",
+        "rsid": "mt11467",
+        "derived": "G"
+      },
+      {
+        "name": "12308G",
+        "rsid": "mt12308",
+        "derived": "G"
+      },
+      {
+        "name": "12372A",
+        "rsid": "mt12372",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Northern Fertile Crescent",
+        "lng": 45.0,
+        "lat": 36.0,
+        "date_label": "~50,000 BP",
+        "clade_stage": "U (12308G)"
+      },
+      {
+        "label": "Iran & South Asia (U2 / U7)",
+        "lng": 67.0,
+        "lat": 28.0,
+        "date_label": "~38,000 BP",
+        "clade_stage": "U2a-c / U7"
+      },
+      {
+        "label": "Eastern Europe (U5 / U4)",
+        "lng": 30.0,
+        "lat": 50.0,
+        "date_label": "~32,000 BP",
+        "clade_stage": "U5 / U4"
+      },
+      {
+        "label": "North Africa (U6)",
+        "lng": 4.0,
+        "lat": 34.0,
+        "date_label": "~30,000 BP",
+        "clade_stage": "U6"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        45.0,
+        36.0
+      ],
+      [
+        67.0,
+        28.0
+      ],
+      [
+        30.0,
+        50.0
+      ],
+      [
+        4.0,
+        34.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "out_of_africa",
+      "indo_european_steppe"
+    ],
+    "summary": "Ancient Upper Paleolithic Eurasian maternal macro-lineage branching into European hunter-gatherer U5, South Asian U2, North African U6, and Near Eastern U7."
+  },
+  {
+    "id": "U5",
+    "type": "mtDNA",
+    "origin_region": "Europe (Paleolithic Hunter-Gatherers)",
+    "origin_coords": [
+      36.0,
+      46.5
+    ],
+    "estimated_age_ybp": 32000,
+    "key_snps": [
+      {
+        "name": "3197C",
+        "rsid": "mt3197",
+        "derived": "C"
+      },
+      {
+        "name": "9477A",
+        "rsid": "mt9477",
+        "derived": "A"
+      },
+      {
+        "name": "16270T",
+        "rsid": "mt16270",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Black Sea / Pontic Steppe",
+        "lng": 36.0,
+        "lat": 46.5,
+        "date_label": "~32,000 BP",
+        "clade_stage": "U5 (16270T)"
+      },
+      {
+        "label": "Central Europe",
+        "lng": 16.0,
+        "lat": 49.0,
+        "date_label": "~22,000 BP",
+        "clade_stage": "U5a / U5b"
+      },
+      {
+        "label": "Iberian & Franco-Cantabrian Refuge",
+        "lng": -3.0,
+        "lat": 43.0,
+        "date_label": "~16,000 BP",
+        "clade_stage": "U5b1"
+      },
+      {
+        "label": "Scandinavia & Lapland",
+        "lng": 22.0,
+        "lat": 67.0,
+        "date_label": "~9,000 BP",
+        "clade_stage": "U5b1b1 (Sami)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        36.0,
+        46.5
+      ],
+      [
+        16.0,
+        49.0
+      ],
+      [
+        -3.0,
+        43.0
+      ],
+      [
+        22.0,
+        67.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Signature maternal lineage of Mesolithic Western & Eastern European Hunter-Gatherers (WHG/EHG), peaking today in Sami and Baltic populations."
+  },
+  {
+    "id": "HV",
+    "type": "mtDNA",
+    "origin_region": "Near East / Caucasus",
+    "origin_coords": [
+      49.0,
+      34.0
+    ],
+    "estimated_age_ybp": 27000,
+    "key_snps": [
+      {
+        "name": "14766C",
+        "rsid": "mt14766",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Iranian Plateau / Zagros",
+        "lng": 49.0,
+        "lat": 34.0,
+        "date_label": "~27,000 BP",
+        "clade_stage": "R0 -> HV"
+      },
+      {
+        "label": "Caucasus & Anatolia",
+        "lng": 40.0,
+        "lat": 39.5,
+        "date_label": "~22,000 BP",
+        "clade_stage": "HV (14766C)"
+      },
+      {
+        "label": "Balkans & Mediterranean",
+        "lng": 22.0,
+        "lat": 41.0,
+        "date_label": "~15,000 BP",
+        "clade_stage": "HV -> H / V"
+      },
+      {
+        "label": "Western Europe",
+        "lng": 2.0,
+        "lat": 46.0,
+        "date_label": "~10,000 BP",
+        "clade_stage": "HV0 / V"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        49.0,
+        34.0
+      ],
+      [
+        40.0,
+        39.5
+      ],
+      [
+        22.0,
+        41.0
+      ],
+      [
+        2.0,
+        46.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "West Eurasian ancestor of haplogroups H and V, common across Mesopotamia, Iran, the Caucasus, and Europe."
+  },
+  {
+    "id": "H",
+    "type": "mtDNA",
+    "origin_region": "Southwest Asia to Europe",
+    "origin_coords": [
+      39.0,
+      37.5
+    ],
+    "estimated_age_ybp": 22000,
+    "key_snps": [
+      {
+        "name": "2706A",
+        "rsid": "mt2706",
+        "derived": "A"
+      },
+      {
+        "name": "7028C",
+        "rsid": "mt7028",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Near East / Anatolia",
+        "lng": 39.0,
+        "lat": 37.5,
+        "date_label": "~22,000 BP",
+        "clade_stage": "HV -> H (7028C)"
+      },
+      {
+        "label": "Balkans & Danubian Valley",
+        "lng": 21.0,
+        "lat": 44.5,
+        "date_label": "~12,000 BP",
+        "clade_stage": "H1 / H3"
+      },
+      {
+        "label": "Iberia (Post-Glacial)",
+        "lng": -4.0,
+        "lat": 41.0,
+        "date_label": "~11,000 BP",
+        "clade_stage": "H1 / H3"
+      },
+      {
+        "label": "Northern & Western Europe",
+        "lng": 5.0,
+        "lat": 51.0,
+        "date_label": "~4,500 BP",
+        "clade_stage": "H1a / H2a"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        39.0,
+        37.5
+      ],
+      [
+        21.0,
+        44.5
+      ],
+      [
+        -4.0,
+        41.0
+      ],
+      [
+        5.0,
+        51.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indo_european_steppe"
+    ],
+    "summary": "Most common maternal haplogroup in Europe (~40%), expanding from West Asia through Neolithic farmer and Bronze Age Bell Beaker waves."
+  },
+  {
+    "id": "K",
+    "type": "mtDNA",
+    "origin_region": "Near East / Anatolia",
+    "origin_coords": [
+      39.0,
+      37.5
+    ],
+    "estimated_age_ybp": 26000,
+    "key_snps": [
+      {
+        "name": "10550G",
+        "rsid": "mt10550",
+        "derived": "G"
+      },
+      {
+        "name": "11299C",
+        "rsid": "mt11299",
+        "derived": "C"
+      },
+      {
+        "name": "16224C",
+        "rsid": "mt16224",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Eastern Anatolia / Levant",
+        "lng": 39.0,
+        "lat": 37.5,
+        "date_label": "~26,000 BP",
+        "clade_stage": "U8b -> K"
+      },
+      {
+        "label": "Western Anatolia",
+        "lng": 29.0,
+        "lat": 39.0,
+        "date_label": "~10,000 BP",
+        "clade_stage": "K1a"
+      },
+      {
+        "label": "Alps & Central Europe",
+        "lng": 11.0,
+        "lat": 46.8,
+        "date_label": "~7,500 BP",
+        "clade_stage": "K1f (Otzi)"
+      },
+      {
+        "label": "British Isles & Iberia",
+        "lng": -3.0,
+        "lat": 52.0,
+        "date_label": "~5,500 BP",
+        "clade_stage": "K1a / K2"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        39.0,
+        37.5
+      ],
+      [
+        29.0,
+        39.0
+      ],
+      [
+        11.0,
+        46.8
+      ],
+      [
+        -3.0,
+        52.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Subclade of U8b that spread widely across Europe with Early Neolithic Farmers (carried by Otzi the Iceman) and across the Mediterranean."
   },
   {
     "id": "J",
     "type": "mtDNA",
-    "origin_region": "Near East / Arabian Peninsula",
-    "origin_coords": [43.0, 33.0],
+    "origin_region": "Near East / Caucasus",
+    "origin_coords": [
+      43.0,
+      35.0
+    ],
     "estimated_age_ybp": 45000,
     "key_snps": [
-      { "name": "16069T", "rsid": "rs2853511", "derived": "T" },
-      { "name": "295T", "rsid": "rs2857291", "derived": "T" }
+      {
+        "name": "295T",
+        "rsid": "mt295",
+        "derived": "T"
+      },
+      {
+        "name": "489C",
+        "rsid": "mt489",
+        "derived": "C"
+      },
+      {
+        "name": "16069T",
+        "rsid": "mt16069",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Fertile Crescent",
+        "lng": 43.0,
+        "lat": 35.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "JT -> J (16069T)"
+      },
+      {
+        "label": "Anatolia & Caucasus",
+        "lng": 36.0,
+        "lat": 39.0,
+        "date_label": "~20,000 BP",
+        "clade_stage": "J1 / J2"
+      },
+      {
+        "label": "Arabian Peninsula",
+        "lng": 45.0,
+        "lat": 23.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "J1b / J1d"
+      },
+      {
+        "label": "Central & Northern Europe",
+        "lng": 12.0,
+        "lat": 50.0,
+        "date_label": "~7,500 BP",
+        "clade_stage": "J1c (Neolithic)"
+      }
     ],
     "dispersal_waypoints": [
-      [43.0, 33.0],
-      [35.0, 37.5],
-      [23.0, 41.0],
-      [11.0, 46.5],
-      [2.0, 48.0]
+      [
+        43.0,
+        35.0
+      ],
+      [
+        36.0,
+        39.0
+      ],
+      [
+        45.0,
+        23.0
+      ],
+      [
+        12.0,
+        50.0
+      ]
     ],
-    "linked_migration_ids": ["islamic-golden-age-indian-ocean"],
-    "summary": "Mitochondrial haplogroup J originated in the Near East and spread into Europe, North Africa, and Central Asia with Neolithic farming dispersals and subsequent historical trade networks."
+    "linked_migration_ids": [
+      "neolithic_anatolia"
+    ],
+    "summary": "Major Near Eastern and European Neolithic maternal lineage (J1c, J2) with prominent Arabian (J1b/J1d) and South Asian branches."
   },
   {
     "id": "T",
     "type": "mtDNA",
     "origin_region": "Mesopotamia / Near East",
-    "origin_coords": [44.0, 34.5],
+    "origin_coords": [
+      45.0,
+      34.5
+    ],
     "estimated_age_ybp": 29000,
     "key_snps": [
-      { "name": "16126C", "rsid": "rs2853512", "derived": "C" },
-      { "name": "4917G", "rsid": "rs28357980", "derived": "G" }
+      {
+        "name": "709A",
+        "rsid": "mt709",
+        "derived": "A"
+      },
+      {
+        "name": "4917G",
+        "rsid": "mt4917",
+        "derived": "G"
+      },
+      {
+        "name": "16294T",
+        "rsid": "mt16294",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Mesopotamia / Zagros",
+        "lng": 45.0,
+        "lat": 34.5,
+        "date_label": "~29,000 BP",
+        "clade_stage": "JT -> T (4917G)"
+      },
+      {
+        "label": "Anatolia & Pontic Steppe",
+        "lng": 36.0,
+        "lat": 42.0,
+        "date_label": "~16,000 BP",
+        "clade_stage": "T1 & T2"
+      },
+      {
+        "label": "Central Europe",
+        "lng": 15.0,
+        "lat": 49.0,
+        "date_label": "~7,500 BP",
+        "clade_stage": "T2b (Neolithic)"
+      },
+      {
+        "label": "Central Asia / Indus",
+        "lng": 68.0,
+        "lat": 34.0,
+        "date_label": "~4,000 BP",
+        "clade_stage": "T1a / T2"
+      }
     ],
     "dispersal_waypoints": [
-      [44.0, 34.5],
-      [36.0, 38.5],
-      [24.0, 43.0],
-      [14.0, 48.0],
-      [54.0, 36.5]
+      [
+        45.0,
+        34.5
+      ],
+      [
+        36.0,
+        42.0
+      ],
+      [
+        15.0,
+        49.0
+      ],
+      [
+        68.0,
+        34.0
+      ]
     ],
-    "linked_migration_ids": ["silk-road-corridors"],
-    "summary": "Mitochondrial haplogroup T (sister clade to J within JT) originated in the Near East and expanded into Europe, the Iranian plateau, and Central Asia during the Neolithic and Bronze Age."
-  },
-  {
-    "id": "R2",
-    "type": "Y-DNA",
-    "origin_region": "Iranian Plateau / Northwestern South Asia",
-    "origin_coords": [66.5, 29.5],
-    "estimated_age_ybp": 28000,
-    "key_snps": [
-      { "name": "M479", "rsid": "rs9786142", "derived": "T" },
-      { "name": "M124", "rsid": "rs2032667", "derived": "T" }
+    "linked_migration_ids": [
+      "neolithic_anatolia",
+      "indo_european_steppe"
     ],
-    "dispersal_waypoints": [
-      [66.5, 29.5],
-      [73.0, 28.0],
-      [79.0, 21.0],
-      [84.0, 17.5],
-      [52.0, 34.0]
-    ],
-    "linked_migration_ids": ["silk-road-corridors"],
-    "summary": "Y-DNA haplogroup R2 (R-M479, particularly R2a-M124) is concentrated across South Asia, the Iranian plateau, Central Asia, and the Caucasus, linked to ancient Mesolithic/Neolithic populations between eastern Iran and the Indus basin."
-  },
-  {
-    "id": "I1",
-    "type": "Y-DNA",
-    "origin_region": "Northern Europe / Southern Scandinavia",
-    "origin_coords": [12.5, 56.0],
-    "estimated_age_ybp": 27000,
-    "key_snps": [
-      { "name": "M253", "rsid": "rs9341296", "derived": "T" }
-    ],
-    "dispersal_waypoints": [
-      [12.5, 56.0],
-      [15.5, 59.5],
-      [10.0, 61.0],
-      [9.5, 52.0],
-      [-1.5, 53.0]
-    ],
-    "linked_migration_ids": ["indo-european-steppe"],
-    "summary": "Y-DNA haplogroup I1 (I-M253) underwent a sharp Bronze/Iron Age founder expansion in southern Scandinavia and northern Germany, spreading widely across Northern, Western, and Eastern Europe during Germanic and Viking Age movements."
-  },
-  {
-    "id": "I2",
-    "type": "Y-DNA",
-    "origin_region": "Paleolithic Europe / Balkans",
-    "origin_coords": [18.5, 44.0],
-    "estimated_age_ybp": 27000,
-    "key_snps": [
-      { "name": "M438", "rsid": "rs17307294", "derived": "A" }
-    ],
-    "dispersal_waypoints": [
-      [18.5, 44.0],
-      [14.0, 48.0],
-      [24.0, 47.0],
-      [9.0, 40.0],
-      [3.0, 46.5]
-    ],
-    "linked_migration_ids": ["indo-european-steppe"],
-    "summary": "Y-DNA haplogroup I2 (I-M438) was the dominant paternal lineage among Mesolithic Western and Balkan European hunter-gatherers, persisting across Sardinia, Central Europe, and high-frequency Dinaric/Slavic expansions in Southeastern Europe."
-  },
-  {
-    "id": "U",
-    "type": "mtDNA",
-    "origin_region": "West Asia / Northern Fertile Crescent",
-    "origin_coords": [46.0, 35.5],
-    "estimated_age_ybp": 55000,
-    "key_snps": [
-      { "name": "12308G", "rsid": "rs2853499", "derived": "G" },
-      { "name": "11467G", "rsid": "rs2853493", "derived": "G" }
-    ],
-    "dispersal_waypoints": [
-      [46.0, 35.5],
-      [64.0, 31.0],
-      [75.0, 27.0],
-      [32.0, 44.0],
-      [16.0, 50.0]
-    ],
-    "linked_migration_ids": ["out-of-africa", "indo-european-steppe"],
-    "summary": "Mitochondrial macro-haplogroup U arose ~55,000 YBP in West Asia and diversified rapidly: U2 and U7 became foundational maternal lineages in South Asia and Iran, while U5, U4, and U8 populated Upper Paleolithic Europe and northern Eurasia."
-  },
-  {
-    "id": "HV",
-    "type": "mtDNA",
-    "origin_region": "Near East / Caucasus / Zagros",
-    "origin_coords": [45.0, 36.5],
-    "estimated_age_ybp": 30000,
-    "key_snps": [
-      { "name": "14766C", "rsid": "rs193302980", "derived": "C" }
-    ],
-    "dispersal_waypoints": [
-      [45.0, 36.5],
-      [53.0, 33.5],
-      [36.0, 38.0],
-      [22.0, 42.0],
-      [12.0, 45.0]
-    ],
-    "linked_migration_ids": ["silk-road-corridors"],
-    "summary": "Mitochondrial haplogroup HV originated in the Near East and Zagros/Caucasus region during the Upper Paleolithic, giving rise to the major European lineages H and V while remaining prominent across Iran, Mesopotamia, and the South Caucasus."
-  },
-  {
-    "id": "K",
-    "type": "mtDNA",
-    "origin_region": "Near East / Eastern Mediterranean",
-    "origin_coords": [38.5, 36.5],
-    "estimated_age_ybp": 30000,
-    "key_snps": [
-      { "name": "10550G", "rsid": "rs28358280", "derived": "G" },
-      { "name": "1189C", "rsid": "rs28358571", "derived": "C" }
-    ],
-    "dispersal_waypoints": [
-      [38.5, 36.5],
-      [27.0, 39.5],
-      [16.0, 44.5],
-      [7.0, 48.0],
-      [-2.0, 51.5]
-    ],
-    "linked_migration_ids": ["silk-road-corridors"],
-    "summary": "Mitochondrial haplogroup K (a major subclade of U8b) expanded out of the Near East and Anatolia with Neolithic early farmers into Mediterranean, Central, and Northwestern Europe."
-  },
-  {
-    "id": "R",
-    "type": "mtDNA",
-    "origin_region": "Southern & Western Asia",
-    "origin_coords": [64.0, 27.5],
-    "estimated_age_ybp": 60000,
-    "key_snps": [
-      { "name": "12705C", "rsid": "rs2854122", "derived": "C" },
-      { "name": "16223C", "rsid": "rs2853513", "derived": "C" }
-    ],
-    "dispersal_waypoints": [
-      [52.0, 25.0],
-      [68.0, 26.5],
-      [78.0, 21.0],
-      [98.0, 18.0],
-      [115.0, 24.0]
-    ],
-    "linked_migration_ids": ["out-of-africa", "austronesian-maritime"],
-    "summary": "Mitochondrial macro-haplogroup R emerged rapidly from N ~60,000 YBP, giving rise both to deep indigenous South Asian branches (R5, R6, R7, R8, R30) and to the major West Eurasian (HV, U, JT) and East Asian/Polynesian (B, F) maternal clades."
-  },
-  {
-    "id": "N",
-    "type": "mtDNA",
-    "origin_region": "Southwest Asia / Out-of-Africa Corridor",
-    "origin_coords": [48.0, 28.0],
-    "estimated_age_ybp": 65000,
-    "key_snps": [
-      { "name": "10873T", "rsid": "rs2857284", "derived": "T" },
-      { "name": "10398A", "rsid": "rs2853826", "derived": "A" }
-    ],
-    "dispersal_waypoints": [
-      [43.0, 15.0],
-      [48.0, 28.0],
-      [38.0, 36.0],
-      [75.0, 26.0],
-      [114.0, 32.0],
-      [135.0, -20.0]
-    ],
-    "linked_migration_ids": ["out-of-africa"],
-    "summary": "Mitochondrial macro-haplogroup N is one of the two primary non-African maternal trunks descending from East African L3, dispersing across West Eurasia (N1, I, W, X), East Asia & the Americas (A, Y), Australia (N13, O, S), and ancestral R."
+    "summary": "Sister clade to mtDNA J; spread from the Near East into Europe via Neolithic farming (T2b) and Steppe pastoralism (T1a)."
   },
   {
     "id": "W",
     "type": "mtDNA",
-    "origin_region": "Caucasus / Northern Iran",
-    "origin_coords": [47.5, 38.5],
+    "origin_region": "West Asia / Caucasus / Indus",
+    "origin_coords": [
+      47.0,
+      38.0
+    ],
     "estimated_age_ybp": 24000,
     "key_snps": [
-      { "name": "8994A", "rsid": "rs28358887", "derived": "A" },
-      { "name": "11947G", "rsid": "rs2853496", "derived": "G" }
+      {
+        "name": "195C",
+        "rsid": "mt195",
+        "derived": "C"
+      },
+      {
+        "name": "8994A",
+        "rsid": "mt8994",
+        "derived": "A"
+      },
+      {
+        "name": "16292T",
+        "rsid": "mt16292",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Iranian Plateau / Caucasus",
+        "lng": 47.0,
+        "lat": 38.0,
+        "date_label": "~24,000 BP",
+        "clade_stage": "N2 -> W (8994A)"
+      },
+      {
+        "label": "Pontic-Caspian Steppe",
+        "lng": 42.0,
+        "lat": 48.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "W1 / W5"
+      },
+      {
+        "label": "Indus & Gujarat",
+        "lng": 72.0,
+        "lat": 25.0,
+        "date_label": "~12,000 BP",
+        "clade_stage": "W3 / W6"
+      },
+      {
+        "label": "Baltic & Finland",
+        "lng": 25.0,
+        "lat": 60.0,
+        "date_label": "~4,500 BP",
+        "clade_stage": "W1 (Corded Ware)"
+      }
     ],
     "dispersal_waypoints": [
-      [47.5, 38.5],
-      [58.0, 34.0],
-      [72.5, 30.5],
-      [34.0, 44.0],
-      [22.0, 52.0]
+      [
+        47.0,
+        38.0
+      ],
+      [
+        42.0,
+        48.0
+      ],
+      [
+        72.0,
+        25.0
+      ],
+      [
+        25.0,
+        60.0
+      ]
     ],
-    "linked_migration_ids": ["indo-european-steppe", "silk-road-corridors"],
-    "summary": "Mitochondrial haplogroup W (descending directly from N2) originated near the Caspian/Caucasus region and dispersed both northwest into Eastern and Northern Europe and southeast into Pakistan and northwestern India."
+    "linked_migration_ids": [
+      "indo_european_steppe"
+    ],
+    "summary": "Distinctive N2 maternal lineage linking the Caucasus, Northern Pakistan/Gujarat (W3, W6), Iran, and Northern/Eastern Europe (W1)."
+  },
+  {
+    "id": "X",
+    "type": "mtDNA",
+    "origin_region": "Near East / Caucasus",
+    "origin_coords": [
+      41.0,
+      38.0
+    ],
+    "estimated_age_ybp": 32000,
+    "key_snps": [
+      {
+        "name": "6221C",
+        "rsid": "mt6221",
+        "derived": "C"
+      },
+      {
+        "name": "6371T",
+        "rsid": "mt6371",
+        "derived": "T"
+      },
+      {
+        "name": "16278T",
+        "rsid": "mt16278",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Near East / Caucasus",
+        "lng": 41.0,
+        "lat": 38.0,
+        "date_label": "~32,000 BP",
+        "clade_stage": "N -> X (6221C)"
+      },
+      {
+        "label": "Mediterranean & Europe",
+        "lng": 15.0,
+        "lat": 44.0,
+        "date_label": "~18,000 BP",
+        "clade_stage": "X2b / X2c"
+      },
+      {
+        "label": "Altai / Siberia",
+        "lng": 88.0,
+        "lat": 52.0,
+        "date_label": "~20,000 BP",
+        "clade_stage": "X2e / X2a"
+      },
+      {
+        "label": "North America (Great Lakes)",
+        "lng": -84.0,
+        "lat": 46.0,
+        "date_label": "~14,000 BP",
+        "clade_stage": "X2a"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        41.0,
+        38.0
+      ],
+      [
+        15.0,
+        44.0
+      ],
+      [
+        88.0,
+        52.0
+      ],
+      [
+        -84.0,
+        46.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "beringia_americas",
+      "neolithic_anatolia"
+    ],
+    "summary": "Unusual wide-ranging N lineage present in the Levant/Druze (X2b), Europe, Siberia (Altai), and Indigenous North America (X2a)."
+  },
+  {
+    "id": "A",
+    "type": "mtDNA",
+    "origin_region": "East Asia & Siberia to Americas",
+    "origin_coords": [
+      115.0,
+      36.0
+    ],
+    "estimated_age_ybp": 38000,
+    "key_snps": [
+      {
+        "name": "663G",
+        "rsid": "mt663",
+        "derived": "G"
+      },
+      {
+        "name": "4824G",
+        "rsid": "mt4824",
+        "derived": "G"
+      },
+      {
+        "name": "16290T",
+        "rsid": "mt16290",
+        "derived": "T"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East Asia",
+        "lng": 115.0,
+        "lat": 36.0,
+        "date_label": "~38,000 BP",
+        "clade_stage": "N -> A (663G)"
+      },
+      {
+        "label": "Northeast Siberia / Beringia",
+        "lng": 166.0,
+        "lat": 64.0,
+        "date_label": "~20,000 BP",
+        "clade_stage": "A2"
+      },
+      {
+        "label": "Alaska & Pacific Northwest",
+        "lng": -135.0,
+        "lat": 58.0,
+        "date_label": "~16,000 BP",
+        "clade_stage": "A2a / A2b"
+      },
+      {
+        "label": "Mesoamerica & Andes",
+        "lng": -97.0,
+        "lat": 18.0,
+        "date_label": "~13,000 BP",
+        "clade_stage": "A2 (Amerindian)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        115.0,
+        36.0
+      ],
+      [
+        166.0,
+        64.0
+      ],
+      [
+        -135.0,
+        58.0
+      ],
+      [
+        -97.0,
+        18.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "beringia_americas"
+    ],
+    "summary": "Major East Asian, Siberian, and founding Native American maternal lineage (A2), widespread from the Arctic to Mesoamerica."
+  },
+  {
+    "id": "B",
+    "type": "mtDNA",
+    "origin_region": "East & Southeast Asia to Polynesia & Americas",
+    "origin_coords": [
+      112.0,
+      25.0
+    ],
+    "estimated_age_ybp": 45000,
+    "key_snps": [
+      {
+        "name": "8281-8289d",
+        "rsid": "mt8281",
+        "derived": "DEL"
+      },
+      {
+        "name": "16189C",
+        "rsid": "mt16189",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Southern China / SE Asia",
+        "lng": 112.0,
+        "lat": 25.0,
+        "date_label": "~45,000 BP",
+        "clade_stage": "R -> B"
+      },
+      {
+        "label": "Taiwan & Island SE Asia",
+        "lng": 121.0,
+        "lat": 23.5,
+        "date_label": "~5,500 BP",
+        "clade_stage": "B4a1a (Austronesian)"
+      },
+      {
+        "label": "Polynesia / Pacific",
+        "lng": -149.5,
+        "lat": -17.5,
+        "date_label": "~2,000 BP",
+        "clade_stage": "B4a1a1 (Polynesian)"
+      },
+      {
+        "label": "Beringia to Andes",
+        "lng": -75.0,
+        "lat": -12.0,
+        "date_label": "~15,000 BP",
+        "clade_stage": "B2 (Amerindian)"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        112.0,
+        25.0
+      ],
+      [
+        121.0,
+        23.5
+      ],
+      [
+        -149.5,
+        -17.5
+      ],
+      [
+        -75.0,
+        -12.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "austronesian_expansion",
+      "beringia_americas"
+    ],
+    "summary": "Dual-hemisphere maternal lineage: B4a1a1 ('Polynesian Motif') settled Oceania, while B2 crossed Beringia into the Americas."
+  },
+  {
+    "id": "C",
+    "type": "mtDNA",
+    "origin_region": "East Asia & Siberia to Americas",
+    "origin_coords": [
+      114.0,
+      34.0
+    ],
+    "estimated_age_ybp": 42000,
+    "key_snps": [
+      {
+        "name": "3552A",
+        "rsid": "mt3552",
+        "derived": "A"
+      },
+      {
+        "name": "14318C",
+        "rsid": "mt14318",
+        "derived": "C"
+      },
+      {
+        "name": "16298C",
+        "rsid": "mt16298",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East Asia",
+        "lng": 114.0,
+        "lat": 34.0,
+        "date_label": "~42,000 BP",
+        "clade_stage": "M8 -> C (16298C)"
+      },
+      {
+        "label": "Baikal / Siberia",
+        "lng": 107.0,
+        "lat": 54.0,
+        "date_label": "~25,000 BP",
+        "clade_stage": "C1 / C4"
+      },
+      {
+        "label": "Beringia & North America",
+        "lng": -140.0,
+        "lat": 62.0,
+        "date_label": "~16,000 BP",
+        "clade_stage": "C1b / C1c / C1d"
+      },
+      {
+        "label": "South America (Amazon / Andes)",
+        "lng": -68.0,
+        "lat": -10.0,
+        "date_label": "~13,000 BP",
+        "clade_stage": "C1b"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        114.0,
+        34.0
+      ],
+      [
+        107.0,
+        54.0
+      ],
+      [
+        -140.0,
+        62.0
+      ],
+      [
+        -68.0,
+        -10.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "beringia_americas",
+      "mongol_expansion"
+    ],
+    "summary": "Daughter of M8 dominating Siberia and Mongolia (C4, C5) and forming one of the five founding Native American maternal lineages (C1)."
+  },
+  {
+    "id": "D",
+    "type": "mtDNA",
+    "origin_region": "East Asia & Siberia to Americas",
+    "origin_coords": [
+      115.0,
+      33.0
+    ],
+    "estimated_age_ybp": 48000,
+    "key_snps": [
+      {
+        "name": "5178A",
+        "rsid": "mt5178",
+        "derived": "A"
+      },
+      {
+        "name": "4883T",
+        "rsid": "mt4883",
+        "derived": "T"
+      },
+      {
+        "name": "16362C",
+        "rsid": "mt16362",
+        "derived": "C"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "East Asia (Yellow / Yangtze)",
+        "lng": 115.0,
+        "lat": 33.0,
+        "date_label": "~48,000 BP",
+        "clade_stage": "M -> D (5178A)"
+      },
+      {
+        "label": "Northeast Asia & Japan",
+        "lng": 136.0,
+        "lat": 36.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "D4"
+      },
+      {
+        "label": "Beringia & Pacific Coast",
+        "lng": -132.0,
+        "lat": 56.0,
+        "date_label": "~16,500 BP",
+        "clade_stage": "D1 / D4h3a"
+      },
+      {
+        "label": "Southern Cone (Patagonia)",
+        "lng": -70.0,
+        "lat": -42.0,
+        "date_label": "~13,500 BP",
+        "clade_stage": "D1g / D4h3a"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        115.0,
+        33.0
+      ],
+      [
+        136.0,
+        36.0
+      ],
+      [
+        -132.0,
+        56.0
+      ],
+      [
+        -70.0,
+        -42.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "beringia_americas",
+      "mongol_expansion"
+    ],
+    "summary": "Most frequent East Asian maternal haplogroup (D4) and founding Amerindian lineage (D1 / D4h3a along the Pacific coastal route)."
+  },
+  {
+    "id": "F",
+    "type": "mtDNA",
+    "origin_region": "Southeast & East Asia",
+    "origin_coords": [
+      106.0,
+      21.0
+    ],
+    "estimated_age_ybp": 43000,
+    "key_snps": [
+      {
+        "name": "249d",
+        "rsid": "mt249",
+        "derived": "DEL"
+      },
+      {
+        "name": "6392C",
+        "rsid": "mt6392",
+        "derived": "C"
+      },
+      {
+        "name": "10310A",
+        "rsid": "mt10310",
+        "derived": "A"
+      }
+    ],
+    "waypoints": [
+      {
+        "label": "Indochina / South China",
+        "lng": 106.0,
+        "lat": 21.0,
+        "date_label": "~43,000 BP",
+        "clade_stage": "R9 -> F (10310A)"
+      },
+      {
+        "label": "Yangtze & Southern China",
+        "lng": 114.0,
+        "lat": 26.0,
+        "date_label": "~28,000 BP",
+        "clade_stage": "F1a / F1b"
+      },
+      {
+        "label": "Island Southeast Asia",
+        "lng": 112.0,
+        "lat": -4.0,
+        "date_label": "~12,000 BP",
+        "clade_stage": "F1a1a"
+      },
+      {
+        "label": "Japan & Korea",
+        "lng": 130.0,
+        "lat": 35.0,
+        "date_label": "~6,000 BP",
+        "clade_stage": "F1b"
+      }
+    ],
+    "dispersal_waypoints": [
+      [
+        106.0,
+        21.0
+      ],
+      [
+        114.0,
+        26.0
+      ],
+      [
+        112.0,
+        -4.0
+      ],
+      [
+        130.0,
+        35.0
+      ]
+    ],
+    "linked_migration_ids": [
+      "austronesian_expansion"
+    ],
+    "summary": "Major East and Southeast Asian daughter of R9, peaking across Vietnam, Thailand, Southern China, and Island Southeast Asia."
   }
 ]

@@ -107,29 +107,38 @@ BACKBONE_TRUNKS = {
 }
 
 Y_MACRO_FALLBACKS: dict[str, str] = {
+    "A": "A",
+    "B": "B",
     "C1B": "C1b",
     "C1A": "C1a",
     "C1": "C1",
     "C2": "C2",
-    "C": "C1",
-    "E": "E1b1b",
+    "C": "C",
+    "D": "D",
+    "E1B1B": "E1b1b",
+    "E": "E",
     "G1A1": "G1a1",
     "G1A": "G1",
     "G1": "G1",
     "G2": "G2a",
-    "G": "G2a",
-    "H": "H1",
+    "G": "G",
+    "H1": "H1",
+    "H": "H",
     "I1": "I1",
     "I2": "I2",
     "I": "I2",
     "J1": "J1",
     "J2": "J2",
     "J": "J2",
-    "L": "L1",
-    "T": "L1",
-    "N": "N1",
-    "O": "O2",
-    "Q": "Q1a",
+    "L1": "L1",
+    "L": "L",
+    "T": "T",
+    "N1": "N1",
+    "N": "N",
+    "O2": "O2",
+    "O": "O",
+    "Q1A": "Q1a",
+    "Q": "Q",
     "R1A": "R1a",
     "R1B": "R1b",
     "R2": "R2",
@@ -137,31 +146,31 @@ Y_MACRO_FALLBACKS: dict[str, str] = {
 }
 
 MT_MACRO_FALLBACKS: dict[str, str] = {
-    "L0": "L3",
-    "L1": "L3",
-    "L2": "L3",
+    "L0": "L0",
+    "L1": "L1",
+    "L2": "L2",
     "L3": "L3",
     "L4": "L3",
     "L5": "L3",
     "L6": "L3",
     "M": "M",
-    "C": "M",
-    "D": "M",
+    "C": "C",
+    "D": "D",
     "E": "M",
     "G": "M",
     "Q": "M",
     "Z": "M",
     "N": "N",
-    "A": "N",
+    "A": "A",
     "I": "N",
     "S": "N",
     "W": "W",
-    "X": "N",
+    "X": "X",
     "Y": "N",
     "O": "N",
     "R": "R",
-    "B": "R",
-    "F": "R",
+    "B": "B",
+    "F": "F",
     "P": "R",
     "HV": "HV",
     "R0": "HV",
@@ -753,6 +762,12 @@ def get_modern_ytree_index() -> dict[str, Any]:
     by_hg38: dict[int, list[int]] = defaultdict(list)
     by_rsid: dict[str, list[int]] = defaultdict(list)
     by_name: dict[str, list[int]] = defaultdict(list)
+    clade_snps: dict[str, list[str]] = defaultdict(list)
+    clades_upper: dict[str, str] = {}
+
+    for clade in all_clades:
+        if clade != root_name:
+            clades_upper[clade.upper()] = clade
 
     for idx, row in enumerate(snps):
         sname, _clade, _anc, _der, pos19, pos38, rsid = row
@@ -763,10 +778,15 @@ def get_modern_ytree_index() -> dict[str, Any]:
         if rsid:
             by_rsid[rsid.lower()].append(idx)
         by_name[sname.upper()].append(idx)
+        clade_snps[_clade].append(sname)
 
     for alias_up, idx in name_aliases.items():
         if idx not in by_name[alias_up]:
             by_name[alias_up].append(idx)
+        if 0 <= idx < len(snps):
+            target_clade = snps[idx][1]
+            if alias_up not in clade_snps[target_clade]:
+                clade_snps[target_clade].append(alias_up)
 
     for alias_rs, target_sname_up in rsid_aliases.items():
         if alias_rs.lower() not in by_rsid and target_sname_up in by_name:
@@ -782,6 +802,8 @@ def get_modern_ytree_index() -> dict[str, Any]:
         "by_hg38": dict(by_hg38),
         "by_rsid": dict(by_rsid),
         "by_name": dict(by_name),
+        "clade_snps": dict(clade_snps),
+        "clades_upper": clades_upper,
     }
     return _YTREE_CACHE
 
@@ -1231,15 +1253,19 @@ def get_phylotree17_index() -> dict[str, Any]:
 
     poly_pattern = re.compile(r"^(\d+)([ACGTacgt])(!*)$")
     clades: list[dict[str, Any]] = []
+    by_name_upper: dict[str, dict[str, Any]] = {}
 
     def walk(
         elem: ET.Element,
         inherited_expected: dict[int, tuple[str, str]],
         depth: int,
+        parent_name: str | None,
+        path_prefix: list[str],
     ) -> None:
         name = elem.attrib.get("name", "").strip()
         cur_expected = dict(inherited_expected)
         own_snps: list[tuple[int, str]] = []
+        own_snp_labels: list[str] = []
 
         details = elem.find("details")
         if details is not None:
@@ -1254,7 +1280,16 @@ def get_phylotree17_index() -> dict[str, Any]:
                 base = m.group(2).upper()
                 if 1 <= pos <= len(rsrs_seq):
                     own_snps.append((pos, base))
+                    own_snp_labels.append(f"{pos}{base}")
                     cur_expected[pos] = (base, name or "mtMRCA")
+
+        cur_path = path_prefix + ([name] if name and name != "mtMRCA" else [])
+        child_elems = elem.findall("haplogroup")
+        child_names = [
+            c.attrib.get("name", "").strip()
+            for c in child_elems
+            if c.attrib.get("name", "").strip()
+        ]
 
         if name and name != "mtMRCA":
             lineage_muts: list[tuple[int, str, str, float]] = []
@@ -1264,28 +1299,34 @@ def get_phylotree17_index() -> dict[str, Any]:
                     w = weights.get(f"{pos}{base}", 10.0)
                     lineage_muts.append((pos, base, origin_clade, w))
 
-            clades.append(
-                {
-                    "name": name,
-                    "depth": depth,
-                    "own_snps": own_snps,
-                    "expected_map": cur_expected,
-                    "lineage_muts": lineage_muts,
-                }
-            )
+            node_entry = {
+                "name": name,
+                "depth": depth,
+                "parent": parent_name,
+                "children": child_names,
+                "path": cur_path,
+                "own_snps": own_snps,
+                "own_snp_labels": own_snp_labels,
+                "expected_map": cur_expected,
+                "lineage_muts": lineage_muts,
+            }
+            clades.append(node_entry)
+            by_name_upper[name.upper()] = node_entry
 
-        for child in elem.findall("haplogroup"):
-            walk(child, cur_expected, depth + 1)
+        next_parent = name if name and name != "mtMRCA" else parent_name
+        for child in child_elems:
+            walk(child, cur_expected, depth + 1, next_parent, cur_path)
 
     tree = ET.parse(PHYLOTREE_RSRS_XML)
     for top in tree.getroot().findall("haplogroup"):
-        walk(top, {}, 0)
+        walk(top, {}, 0, None, [])
 
     _PHYLOTREE_CACHE = {
         "rcrs": rcrs_seq,
         "rsrs": rsrs_seq,
         "weights": weights,
         "clades": clades,
+        "by_name_upper": by_name_upper,
     }
     return _PHYLOTREE_CACHE
 
@@ -1477,3 +1518,259 @@ def parse_raw_dna_stream(
             "Consumer microarray chips type a subset of phylogenetic sites; WGS / Big Y-700 resolves private terminal branches."
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase 6C: Deep Haplogroup Search (All 9,846 Y-DNA + 5,435 mtDNA Clades)
+# ---------------------------------------------------------------------------
+
+
+def _serialize_ydna_clade(
+    yt: dict[str, Any],
+    clade: str,
+    *,
+    matched_snp: str | None = None,
+    display_id_override: str | None = None,
+) -> dict[str, Any]:
+    parents = yt["parents"]
+    children_of = yt["children_of"]
+    ancestor_paths = yt["ancestor_paths"]
+    clade_snps = yt["clade_snps"]
+    root_name = yt["root"]
+
+    raw_parent = parents.get(clade)
+    parent_clade = None if (not raw_parent or raw_parent == root_name) else raw_parent
+    children = sorted(children_of.get(clade, []))[:10]
+    def_snps = clade_snps.get(clade, [])[:12]
+    if matched_snp and matched_snp.upper() not in {s.upper() for s in def_snps}:
+        def_snps = [matched_snp] + def_snps[:11]
+
+    path = list(ancestor_paths.get(clade, [clade]))
+    _macro, anchor = resolve_macro_haplogroup(clade, "Y-DNA")
+    if anchor is None:
+        anchor = get_haplogroup_by_id("A")
+
+    # Format clean display ID (e.g. "C-Z5899" when matched via Macro-SNP or SNP on deep clade)
+    if display_id_override:
+        display_id = display_id_override
+    elif matched_snp and len(clade) > 5 and clade[0].isalpha():
+        display_id = f"{clade[0]}-{matched_snp}"
+    else:
+        display_id = clade
+
+    return {
+        "id": display_id,
+        "clade_name": clade,
+        "type": "Y-DNA",
+        "matched_snp": matched_snp,
+        "parent_clade": parent_clade,
+        "child_clades": children,
+        "defining_snps": def_snps,
+        "phylogenetic_path": path,
+        "migration_anchor": anchor,
+    }
+
+
+def _serialize_mtdna_clade(
+    node: dict[str, Any],
+    *,
+    matched_snp: str | None = None,
+) -> dict[str, Any]:
+    clade = node["name"]
+    _macro, anchor = resolve_macro_haplogroup(clade, "mtDNA")
+    if anchor is None:
+        anchor = get_haplogroup_by_id("L3")
+    return {
+        "id": clade,
+        "clade_name": clade,
+        "type": "mtDNA",
+        "matched_snp": matched_snp,
+        "parent_clade": node.get("parent"),
+        "child_clades": list(node.get("children", []))[:10],
+        "defining_snps": list(node.get("own_snp_labels", []))[:12],
+        "phylogenetic_path": list(node.get("path", [clade])),
+        "migration_anchor": anchor,
+    }
+
+
+def search_deep_haplogroups(
+    query: str,
+    *,
+    hap_type: str | None = None,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Search across all 9,846 Y-DNA clades (73,981 SNPs) and 5,435 mtDNA clades."""
+    raw_q = query.strip()
+    if not raw_q:
+        return {"query": "", "total": 0, "results": []}
+
+    q_up = raw_q.upper()
+    norm_type = (hap_type or "ALL").strip().upper()
+    include_y = norm_type in ("ALL", "Y-DNA", "Y", "YDNA")
+    include_mt = norm_type in ("ALL", "MTDNA", "MT", "MT-DNA")
+
+    # (priority, sort_len, dedup_key, payload)
+    ranked: list[tuple[int, int, str, dict[str, Any]]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add_candidate(
+        priority: int,
+        htype: str,
+        clade_name: str,
+        payload: dict[str, Any],
+    ) -> None:
+        key = (htype, clade_name)
+        if key in seen:
+            return
+        seen.add(key)
+        ranked.append((priority, len(clade_name), clade_name, payload))
+
+    if include_y:
+        yt = get_modern_ytree_index()
+        clades_upper: dict[str, str] = yt["clades_upper"]
+        by_name: dict[str, list[int]] = yt["by_name"]
+        snps: list[list[Any]] = yt["snps"]
+
+        # 1. Exact Y-DNA clade name match (e.g. G1a1, C1b1a1a, R1a)
+        if q_up in clades_upper:
+            c_exact = clades_upper[q_up]
+            add_candidate(0, "Y-DNA", c_exact, _serialize_ydna_clade(yt, c_exact))
+
+        # 2. Macro-SNP format (e.g. C-Z5899, G-P20, R-Z93, R1a-Z93)
+        if "-" in q_up:
+            macro_part, snp_part = q_up.split("-", 1)
+            if macro_part and snp_part and snp_part in by_name:
+                for idx in by_name[snp_part]:
+                    sname, clade = snps[idx][0], snps[idx][1]
+                    if clade.upper().startswith(macro_part):
+                        disp_snp = snp_part if snp_part != sname.upper() else sname
+                        add_candidate(
+                            0,
+                            "Y-DNA",
+                            clade,
+                            _serialize_ydna_clade(
+                                yt,
+                                clade,
+                                matched_snp=disp_snp,
+                                display_id_override=f"{clade[0]}-{disp_snp}",
+                            ),
+                        )
+
+        # 3. Exact raw SNP match (e.g. Z5899, M356, M285, P20, CTS11562, Z93)
+        if q_up in by_name:
+            for idx in by_name[q_up]:
+                sname, clade = snps[idx][0], snps[idx][1]
+                disp_snp = q_up if q_up != sname.upper() else sname
+                add_candidate(
+                    1,
+                    "Y-DNA",
+                    clade,
+                    _serialize_ydna_clade(
+                        yt,
+                        clade,
+                        matched_snp=disp_snp,
+                        display_id_override=(
+                            f"{clade[0]}-{disp_snp}"
+                            if len(clade) > 4 and clade[0].isalpha()
+                            else clade
+                        ),
+                    ),
+                )
+
+        # 4. Prefix Y-DNA clade matches
+        prefix_y: list[str] = []
+        for cup, cname in clades_upper.items():
+            if cup.startswith(q_up) and cup != q_up:
+                prefix_y.append(cname)
+        prefix_y.sort(key=lambda c: (len(c), c))
+        for cname in prefix_y[:limit]:
+            add_candidate(2, "Y-DNA", cname, _serialize_ydna_clade(yt, cname))
+
+        # 5. Prefix Y-DNA SNP matches (for queries >= 2 chars, including Macro-SNP prefix)
+        snp_prefix = q_up.split("-", 1)[1] if "-" in q_up else q_up
+        macro_filter = q_up.split("-", 1)[0] if "-" in q_up else ""
+        if len(snp_prefix) >= 2 and len(ranked) < limit * 2:
+            matched_snp_names = [
+                sn for sn in by_name.keys() if sn.startswith(snp_prefix) and sn != snp_prefix
+            ]
+            matched_snp_names.sort(key=lambda s: (len(s), s))
+            for sn in matched_snp_names[: limit * 2]:
+                for idx in by_name[sn]:
+                    sname, clade = snps[idx][0], snps[idx][1]
+                    if macro_filter and not clade.upper().startswith(macro_filter):
+                        continue
+                    disp_snp = sn if sn != sname.upper() else sname
+                    add_candidate(
+                        3,
+                        "Y-DNA",
+                        clade,
+                        _serialize_ydna_clade(
+                            yt,
+                            clade,
+                            matched_snp=disp_snp,
+                            display_id_override=(
+                                f"{clade[0]}-{disp_snp}"
+                                if len(clade) > 4 and clade[0].isalpha()
+                                else clade
+                            ),
+                        ),
+                    )
+                    if len(ranked) >= limit * 3:
+                        break
+                if len(ranked) >= limit * 3:
+                    break
+
+    if include_mt:
+        pt = get_phylotree17_index()
+        mt_by_upper: dict[str, dict[str, Any]] = pt["by_name_upper"]
+
+        # 1. Exact mtDNA clade match (e.g. M30, U5b2, H1a)
+        if q_up in mt_by_upper:
+            node = mt_by_upper[q_up]
+            add_candidate(0, "mtDNA", node["name"], _serialize_mtdna_clade(node))
+
+        # 2. Prefix mtDNA clade matches
+        prefix_mt: list[dict[str, Any]] = []
+        for mup, node in mt_by_upper.items():
+            if mup.startswith(q_up) and mup != q_up:
+                prefix_mt.append(node)
+        prefix_mt.sort(key=lambda n: (len(n["name"]), n["name"]))
+        for node in prefix_mt[:limit]:
+            add_candidate(2, "mtDNA", node["name"], _serialize_mtdna_clade(node))
+
+        # 3. mtDNA mutation match (e.g. 16223T, 195A) if query starts with digit
+        if q_up[0].isdigit() and len(q_up) >= 3:
+            for node in pt["clades"]:
+                if any(lbl.upper() == q_up for lbl in node.get("own_snp_labels", [])):
+                    add_candidate(
+                        1,
+                        "mtDNA",
+                        node["name"],
+                        _serialize_mtdna_clade(node, matched_snp=q_up),
+                    )
+                    if len(ranked) >= limit * 3:
+                        break
+
+    ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+    results = [item[3] for item in ranked[:limit]]
+    return {
+        "query": raw_q,
+        "total": len(results),
+        "results": results,
+    }
+
+
+def get_deep_haplogroup_detail(
+    clade_id: str,
+    *,
+    hap_type: str | None = None,
+) -> dict[str, Any] | None:
+    """Resolve a single deep Y-DNA or mtDNA clade by ID, Macro-SNP, or SNP name."""
+    res = search_deep_haplogroups(clade_id, hap_type=hap_type, limit=5)
+    if not res["results"]:
+        return None
+    q_up = clade_id.strip().upper()
+    for item in res["results"]:
+        if item["id"].upper() == q_up or item["clade_name"].upper() == q_up:
+            return item
+    return res["results"][0]

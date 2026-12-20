@@ -327,8 +327,29 @@ export default function AtlasMap({
       };
     }
 
-    const curved = interpolateSpline(selectedHaplogroup.dispersal_waypoints, 16);
-    const arrows = sampleDirectionArrows(curved, 3);
+    const rawWaypoints =
+      selectedHaplogroup.waypoints && selectedHaplogroup.waypoints.length > 0
+        ? selectedHaplogroup.waypoints
+        : selectedHaplogroup.dispersal_waypoints.map((coord, idx) => ({
+            label:
+              idx === 0
+                ? selectedHaplogroup.origin_region
+                : `Dispersal Stage ${idx + 1}`,
+            lng: coord[0],
+            lat: coord[1],
+            date_label:
+              idx === 0
+                ? `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`
+                : "Later Dispersal",
+            clade_stage: selectedHaplogroup.id,
+          }));
+
+    const coords: [number, number][] = rawWaypoints.map((w) => [w.lng, w.lat]);
+    const curved = interpolateSpline(coords, 18);
+    const arrows = sampleDirectionArrows(
+      curved,
+      Math.max(3, rawWaypoints.length)
+    );
 
     return {
       dnaArcGeoJson: {
@@ -356,21 +377,25 @@ export default function AtlasMap({
       } as GeoJSON.FeatureCollection,
       dnaOriginGeoJson: {
         type: "FeatureCollection",
-        features: [
-          {
-            type: "Feature",
-            geometry: {
-              type: "Point",
-              coordinates: selectedHaplogroup.origin_coords,
-            },
-            properties: {
-              id: selectedHaplogroup.id,
-              type: selectedHaplogroup.type,
-              origin: selectedHaplogroup.origin_region,
-              age: `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`,
-            },
+        features: rawWaypoints.map((w, idx) => ({
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [w.lng, w.lat],
           },
-        ],
+          properties: {
+            id: selectedHaplogroup.id,
+            type: selectedHaplogroup.type,
+            origin: selectedHaplogroup.origin_region,
+            age: `~${selectedHaplogroup.estimated_age_ybp.toLocaleString()} YBP`,
+            step: idx + 1,
+            label: w.label,
+            date_label: w.date_label,
+            clade_stage: w.clade_stage,
+            is_origin: idx === 0,
+            is_terminal: idx === rawWaypoints.length - 1,
+          },
+        })),
       } as GeoJSON.FeatureCollection,
     };
   }, [selectedHaplogroup]);
@@ -713,9 +738,19 @@ export default function AtlasMap({
         type: "circle",
         source: DNA_ORIGIN_SOURCE_ID,
         paint: {
-          "circle-radius": 18,
+          "circle-radius": [
+            "case",
+            ["==", ["get", "is_origin"], true],
+            19,
+            14,
+          ],
           "circle-color": "#d946ef",
-          "circle-opacity": 0.28,
+          "circle-opacity": [
+            "case",
+            ["==", ["get", "is_origin"], true],
+            0.32,
+            0.18,
+          ],
         },
       });
       map.addLayer({
@@ -723,10 +758,37 @@ export default function AtlasMap({
         type: "circle",
         source: DNA_ORIGIN_SOURCE_ID,
         paint: {
-          "circle-radius": 7.5,
-          "circle-color": "#f5d0fe",
-          "circle-stroke-color": "#86198f",
-          "circle-stroke-width": 2.4,
+          "circle-radius": [
+            "case",
+            ["==", ["get", "is_origin"], true],
+            10.5,
+            9,
+          ],
+          "circle-color": [
+            "case",
+            ["==", ["get", "is_origin"], true],
+            "#e879f9",
+            ["==", ["get", "is_terminal"], true],
+            "#c084fc",
+            "#581c87",
+          ],
+          "circle-stroke-color": "#fae8ff",
+          "circle-stroke-width": 2,
+        },
+      });
+      map.addLayer({
+        id: "dna-origin-step-label-layer",
+        type: "symbol",
+        source: DNA_ORIGIN_SOURCE_ID,
+        layout: {
+          "text-field": ["to-string", ["get", "step"]],
+          "text-size": 10.5,
+          "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+        },
+        paint: {
+          "text-color": "#ffffff",
         },
       });
 
@@ -779,20 +841,31 @@ export default function AtlasMap({
           return;
         }
 
-        // 2. DNA Origin / Dispersal
+        // 2. DNA Globetrekker Waypoints / Dispersal Arc
         const dnaFeats = map.queryRenderedFeatures(e.point, {
           layers: [DNA_ORIGIN_CIRCLE_LAYER_ID, DNA_ARC_LINE_LAYER_ID],
         });
         if (dnaFeats.length > 0 && dnaFeats[0].properties) {
           const p = dnaFeats[0].properties;
           map.getCanvas().style.cursor = "pointer";
-          setTooltip({
-            x: e.point.x,
-            y: e.point.y,
-            category: `${String(p.type || "DNA")} Haplogroup`,
-            title: String(p.id || ""),
-            subtitle: `${String(p.origin || "")} (${String(p.age || "")})`,
-          });
+          if (p.step != null && p.label) {
+            setTooltip({
+              x: e.point.x,
+              y: e.point.y,
+              category: `${String(p.type || "DNA")} · Stage ${String(p.step)} · ${String(p.clade_stage || p.id || "")}`,
+              title: String(p.label),
+              subtitle: String(p.date_label || p.age || ""),
+              detail: `Lineage: ${String(p.id || "")}`,
+            });
+          } else {
+            setTooltip({
+              x: e.point.x,
+              y: e.point.y,
+              category: `${String(p.type || "DNA")} Haplogroup`,
+              title: String(p.id || ""),
+              subtitle: `${String(p.origin || "")} (${String(p.age || "")})`,
+            });
+          }
           return;
         }
 

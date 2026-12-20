@@ -22,12 +22,17 @@ PHYLOTREE_FILES = [
 ]
 
 EMPIRE_FILES = [
+    "world_bc3000.geojson",
+    "world_bc2000.geojson",
+    "world_bc1000.geojson",
     "world_bc500.geojson",
+    "world_bc1.geojson",
     "world_100.geojson",
     "world_800.geojson",
     "world_1279.geojson",
     "world_1500.geojson",
     "world_1800.geojson",
+    "world_2000.geojson",
 ]
 
 EMPIRES_BASE_URL = (

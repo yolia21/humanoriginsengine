@@ -16,10 +16,12 @@ from sqlalchemy.orm import Session
 from database import get_db
 from dna_engine import (
     compute_g25_distances,
+    get_deep_haplogroup_detail,
     get_haplogroup_by_id,
     load_g25_reference,
     load_haplogroups,
     parse_raw_dna_stream,
+    search_deep_haplogroups,
 )
 from historian import lookup_surname_with_ai, synthesize_origins_brief
 from models import HistoricalYear, LanguageRecord, SurnameRecord
@@ -490,6 +492,29 @@ def get_migrations(
 # --- Phase 3 Endpoints: DNA Correlation & Grounded AI Historian ---
 
 
+@app.get("/api/haplogroups/search")
+@app.get("/api/dna/haplogroups/search")
+def search_haplogroups_endpoint(
+    q: str = Query(..., min_length=1, max_length=64, description="Clade name, Macro-SNP (e.g. C-Z5899), or SNP (e.g. Z5899, P20, M30)"),
+    type: str | None = Query(None, description="Optional filter: Y-DNA, mtDNA, or ALL"),
+    limit: int = Query(20, ge=1, le=50),
+) -> dict[str, Any]:
+    return search_deep_haplogroups(q, hap_type=type, limit=limit)
+
+
+@app.get("/api/haplogroups/{clade_id}")
+def get_deep_haplogroup_endpoint(
+    clade_id: str,
+    type: str | None = Query(None, description="Optional filter: Y-DNA or mtDNA"),
+) -> dict[str, Any]:
+    detail = get_deep_haplogroup_detail(clade_id, hap_type=type)
+    if detail is None:
+        raise HTTPException(
+            status_code=404, detail=f"Haplogroup clade '{clade_id}' not found."
+        )
+    return detail
+
+
 @app.get("/api/dna/haplogroups")
 def list_haplogroups() -> dict[str, Any]:
     haps = load_haplogroups()
@@ -499,11 +524,14 @@ def list_haplogroups() -> dict[str, Any]:
 @app.get("/api/dna/haplogroups/{haplogroup_id}")
 def get_haplogroup(haplogroup_id: str) -> dict[str, Any]:
     hap = get_haplogroup_by_id(haplogroup_id)
-    if hap is None:
+    if hap is not None:
+        return hap
+    detail = get_deep_haplogroup_detail(haplogroup_id)
+    if detail is None:
         raise HTTPException(
             status_code=404, detail=f"Haplogroup '{haplogroup_id}' not found."
         )
-    return hap
+    return detail
 
 
 @app.get("/api/dna/g25/presets")

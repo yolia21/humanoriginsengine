@@ -14,11 +14,14 @@ import {
 } from "lucide-react";
 import {
   computeG25Distance,
+  fetchDeepHaplogroupDetail,
   fetchG25Presets,
   fetchHaplogroups,
+  searchDeepHaplogroups,
   uploadRawDna,
   type AncientOriginsResult,
   type BiologicalSex,
+  type DeepHaplogroupMatch,
   type DnaUploadResponse,
   type G25EraFilter,
   type G25Match,
@@ -92,10 +95,13 @@ export default function DnaPanel({
 }: DnaPanelProps) {
   const [subMode, setSubMode] = useState<DnaSubMode>("haplogroups");
 
-  // Haplogroups state
+  // Haplogroups state (53 curated Globetrekker anchors + live 15,281-clade deep search)
   const [haplogroups, setHaplogroups] = useState<HaplogroupRecord[]>([]);
   const [hapFilter, setHapFilter] = useState<"ALL" | "Y-DNA" | "mtDNA">("ALL");
   const [hapQuery, setHapQuery] = useState("");
+  const [deepResults, setDeepResults] = useState<DeepHaplogroupMatch[]>([]);
+  const [isSearchingClades, setIsSearchingClades] = useState(false);
+  const [cladeSearchError, setCladeSearchError] = useState<string | null>(null);
 
   // G25 state (1,872 populations: 1,003 Modern + 869 Ancient)
   const [presets, setPresets] = useState<G25Preset[]>([]);
@@ -146,18 +152,74 @@ export default function DnaPanel({
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const trimmed = hapQuery.trim();
+    if (!trimmed) {
+      setDeepResults([]);
+      setIsSearchingClades(false);
+      setCladeSearchError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsSearchingClades(true);
+      setCladeSearchError(null);
+      try {
+        const res = await searchDeepHaplogroups(
+          trimmed,
+          hapFilter,
+          controller.signal
+        );
+        setDeepResults(res.results);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setCladeSearchError("Unable to search deep haplogroup tree.");
+        }
+      } finally {
+        setIsSearchingClades(false);
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [hapQuery, hapFilter]);
+
   const filteredHaplogroups = useMemo(() => {
-    const q = hapQuery.trim().toLowerCase();
     return haplogroups.filter((h) => {
       if (hapFilter !== "ALL" && h.type !== hapFilter) return false;
-      if (!q) return true;
-      return (
-        h.id.toLowerCase().includes(q) ||
-        h.origin_region.toLowerCase().includes(q) ||
-        h.key_snps.some((s) => s.name.toLowerCase().includes(q))
-      );
+      return true;
     });
-  }, [haplogroups, hapFilter, hapQuery]);
+  }, [haplogroups, hapFilter]);
+
+  const handleSelectDeepClade = (match: DeepHaplogroupMatch) => {
+    const anchor = match.migration_anchor;
+    if (!anchor) return;
+    const enriched: HaplogroupRecord = {
+      ...anchor,
+      id: match.id,
+      type: match.type,
+      deep_clade: match,
+    };
+    onSelectHaplogroup(enriched);
+  };
+
+  const handleJumpToClade = async (
+    cladeId: string,
+    hapType?: "Y-DNA" | "mtDNA"
+  ) => {
+    setSubMode("haplogroups");
+    setHapQuery(cladeId);
+    if (hapType) setHapFilter(hapType);
+    try {
+      const detail = await fetchDeepHaplogroupDetail(cladeId, hapType);
+      handleSelectDeepClade(detail);
+    } catch {
+      // Fallback: leave query in search box so user sees matches
+    }
+  };
 
   const handleRunG25 = async (
     coords: string | number[],
@@ -293,8 +355,8 @@ export default function DnaPanel({
                 type="text"
                 value={hapQuery}
                 onChange={(e) => setHapQuery(e.target.value)}
-                placeholder="Filter by haplogroup (C1b, R1b, U5), SNP (F1370, M17)…"
-                aria-label="Filter haplogroups"
+                placeholder="Search 15,281 clades & 73k SNPs (C-Z5899, G1a1, R-Z93, M30)…"
+                aria-label="Search deep haplogroups and SNPs"
                 className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 pl-8 pr-8 text-xs text-[#f5efe2] placeholder-[#7f7b70] outline-none transition focus:border-[#e879f9]/60"
               />
               {hapQuery && (
@@ -337,58 +399,307 @@ export default function DnaPanel({
           </div>
 
           <div className="atlas-scroll flex-1 overflow-y-auto px-3 py-3 space-y-2">
-            {filteredHaplogroups.map((hap) => {
-              const isSelected = selectedHaplogroup?.id === hap.id;
-              return (
-                <button
-                  key={hap.id}
-                  type="button"
-                  onClick={() => onSelectHaplogroup(isSelected ? null : hap)}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
-                    isSelected
-                      ? "border-[#e879f9]/70 bg-[#e879f9]/15"
-                      : "border-white/[0.06] bg-white/[0.025] hover:border-[#e879f9]/40 hover:bg-white/[0.06]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Dna className="h-3.5 w-3.5 text-[#e879f9]" />
-                      <span className="font-serif text-lg font-semibold text-[#f5efe2]">
-                        {hap.id}
+            {/* Selected Deep Clade Explorer Card */}
+            {selectedHaplogroup?.deep_clade && (
+              <div className="rounded-xl border border-[#e879f9]/50 bg-[#e879f9]/[0.10] p-3 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-serif text-lg font-semibold text-[#f7f2e7]">
+                        {selectedHaplogroup.deep_clade.id}
                       </span>
+                      {selectedHaplogroup.deep_clade.clade_name !==
+                        selectedHaplogroup.deep_clade.id && (
+                        <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[9.5px] text-[#c5c0b4]">
+                          {selectedHaplogroup.deep_clade.clade_name}
+                        </span>
+                      )}
                       <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#f5d0fe]">
-                        {hap.type}
+                        {selectedHaplogroup.deep_clade.type}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-[#b8b3a6]">
-                      ~{hap.estimated_age_ybp.toLocaleString()} YBP
-                    </span>
+                    <div className="mt-0.5 text-[10.5px] text-[#c5c0b4]">
+                      Globetrekker Anchor:{" "}
+                      <span className="text-[#f5d0fe]">
+                        {selectedHaplogroup.deep_clade.migration_anchor?.id}
+                      </span>{" "}
+                      · {selectedHaplogroup.origin_region}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectHaplogroup(null)}
+                    aria-label="Close selected clade"
+                    className="rounded p-1 text-[#9c9789] hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#c5c0b4]">
-                    <MapPin className="h-3 w-3 shrink-0 text-[#e879f9]" />
-                    <span className="truncate">{hap.origin_region}</span>
+                {/* Phylogenetic Path */}
+                {selectedHaplogroup.deep_clade.phylogenetic_path.length > 0 && (
+                  <div className="rounded-lg border border-white/10 bg-black/30 p-2">
+                    <div className="font-mono text-[8.5px] uppercase tracking-wider text-[#9c9789]">
+                      Phylogenetic Path
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[10px] leading-relaxed text-[#d4cfc4]">
+                      {selectedHaplogroup.deep_clade.phylogenetic_path.map(
+                        (step, idx, arr) => {
+                          const isLast = idx === arr.length - 1;
+                          return (
+                            <span
+                              key={`path-${step}-${idx}`}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleJumpToClade(
+                                    step,
+                                    selectedHaplogroup.deep_clade?.type
+                                  )
+                                }
+                                className={
+                                  isLast
+                                    ? "rounded bg-[#e879f9]/25 px-1.5 py-0.2 font-semibold text-[#fae8ff]"
+                                    : "text-[#c5c0b4] hover:text-white hover:underline"
+                                }
+                              >
+                                {step}
+                              </button>
+                              {!isLast && (
+                                <span className="text-[#7f7b70]">→</span>
+                              )}
+                            </span>
+                          );
+                        }
+                      )}
+                    </div>
                   </div>
+                )}
 
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {hap.key_snps.map((snp) => (
-                      <span
-                        key={snp.name}
-                        className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-[#b8b3a6]"
-                      >
-                        {snp.name}
-                      </span>
-                    ))}
+                {/* Defining SNPs */}
+                {selectedHaplogroup.deep_clade.defining_snps.length > 0 && (
+                  <div>
+                    <div className="font-mono text-[8.5px] uppercase tracking-wider text-[#9c9789]">
+                      Defining SNPs / Mutations
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {selectedHaplogroup.deep_clade.defining_snps.map(
+                        (snp) => (
+                          <span
+                            key={`def-${snp}`}
+                            className="rounded border border-emerald-400/30 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-200"
+                          >
+                            {snp}
+                          </span>
+                        )
+                      )}
+                    </div>
                   </div>
+                )}
 
-                  {isSelected && (
-                    <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-[#d4cfc4]">
-                      {hap.summary}
-                    </p>
+                {/* Child Subclades */}
+                {selectedHaplogroup.deep_clade.child_clades.length > 0 && (
+                  <div>
+                    <div className="font-mono text-[8.5px] uppercase tracking-wider text-[#9c9789]">
+                      Direct Subclades (Click to Inspect)
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {selectedHaplogroup.deep_clade.child_clades.map(
+                        (child) => (
+                          <button
+                            key={`child-${child}`}
+                            type="button"
+                            onClick={() =>
+                              handleJumpToClade(
+                                child,
+                                selectedHaplogroup.deep_clade?.type
+                              )
+                            }
+                            className="rounded border border-white/12 bg-black/35 px-1.5 py-0.5 font-mono text-[9.5px] text-[#f5d0fe] transition hover:border-[#e879f9]/60 hover:bg-[#e879f9]/20"
+                          >
+                            {child}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Live Deep Clade Search Results when query is active */}
+            {hapQuery.trim().length > 0 ? (
+              <>
+                {isSearchingClades && (
+                  <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#9c9789]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#e879f9]" />
+                    <span>Searching 9,846 Y-DNA &amp; 5,435 mtDNA clades…</span>
+                  </div>
+                )}
+
+                {!isSearchingClades && cladeSearchError && (
+                  <div className="rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2.5 text-xs text-red-200">
+                    {cladeSearchError}
+                  </div>
+                )}
+
+                {!isSearchingClades &&
+                  !cladeSearchError &&
+                  deepResults.length === 0 && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-6 text-center text-xs text-[#9c9789]">
+                      No clades or SNPs found matching &ldquo;{hapQuery.trim()}
+                      &rdquo;. Try e.g. C-Z5899, G1a1, R-Z93, P20, or M30.
+                    </div>
                   )}
-                </button>
-              );
-            })}
+
+                {!isSearchingClades &&
+                  deepResults.map((match) => {
+                    const isSelected =
+                      selectedHaplogroup?.id === match.id &&
+                      selectedHaplogroup?.type === match.type;
+                    return (
+                      <button
+                        key={`${match.type}-${match.clade_name}-${match.id}`}
+                        type="button"
+                        onClick={() => handleSelectDeepClade(match)}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
+                          isSelected
+                            ? "border-[#e879f9]/70 bg-[#e879f9]/15"
+                            : "border-white/[0.06] bg-white/[0.025] hover:border-[#e879f9]/40 hover:bg-white/[0.06]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Dna className="h-3.5 w-3.5 text-[#e879f9]" />
+                            <span className="font-serif text-base font-semibold text-[#f5efe2]">
+                              {match.id}
+                            </span>
+                            {match.clade_name !== match.id && (
+                              <span className="font-mono text-[10px] text-[#a5a093]">
+                                ({match.clade_name})
+                              </span>
+                            )}
+                            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#f5d0fe]">
+                              {match.type}
+                            </span>
+                          </div>
+                          {match.matched_snp && (
+                            <span className="shrink-0 rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] text-emerald-200">
+                              SNP: {match.matched_snp}
+                            </span>
+                          )}
+                        </div>
+
+                        {match.migration_anchor && (
+                          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#c5c0b4]">
+                            <MapPin className="h-3 w-3 shrink-0 text-[#e879f9]" />
+                            <span className="truncate">
+                              {match.migration_anchor.origin_region} (Anchor:{" "}
+                              {match.migration_anchor.id})
+                            </span>
+                          </div>
+                        )}
+
+                        {match.defining_snps.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {match.defining_snps.slice(0, 6).map((snp) => (
+                              <span
+                                key={`${match.clade_name}-${snp}`}
+                                className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-[#b8b3a6]"
+                              >
+                                {snp}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+              </>
+            ) : (
+              filteredHaplogroups.map((hap) => {
+                const isSelected =
+                  selectedHaplogroup?.id === hap.id &&
+                  selectedHaplogroup?.type === hap.type &&
+                  !selectedHaplogroup?.deep_clade;
+                return (
+                  <button
+                    key={`${hap.type}-${hap.id}`}
+                    type="button"
+                    onClick={() => onSelectHaplogroup(isSelected ? null : hap)}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      isSelected
+                        ? "border-[#e879f9]/70 bg-[#e879f9]/15"
+                        : "border-white/[0.06] bg-white/[0.025] hover:border-[#e879f9]/40 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Dna className="h-3.5 w-3.5 text-[#e879f9]" />
+                        <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                          {hap.id}
+                        </span>
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#f5d0fe]">
+                          {hap.type}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] text-[#b8b3a6]">
+                        ~{hap.estimated_age_ybp.toLocaleString()} YBP
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#c5c0b4]">
+                      <MapPin className="h-3 w-3 shrink-0 text-[#e879f9]" />
+                      <span className="truncate">{hap.origin_region}</span>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {hap.key_snps.map((snp) => (
+                        <span
+                          key={snp.name}
+                          className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-[#b8b3a6]"
+                        >
+                          {snp.name}
+                        </span>
+                      ))}
+                    </div>
+
+                    {isSelected && (
+                      <div className="mt-2 space-y-2 border-t border-white/10 pt-2">
+                        <p className="text-[11px] leading-relaxed text-[#d4cfc4]">
+                          {hap.summary}
+                        </p>
+                        {hap.waypoints && hap.waypoints.length > 0 && (
+                          <div className="space-y-1">
+                            <div className="font-mono text-[8.5px] uppercase tracking-wider text-[#e879f9]">
+                              Globetrekker Route ({hap.waypoints.length} Stages)
+                            </div>
+                            {hap.waypoints.map((w, wIdx) => (
+                              <div
+                                key={`${hap.id}-wp-${wIdx}`}
+                                className="flex items-center justify-between gap-2 rounded bg-black/25 px-2 py-1 text-[10px]"
+                              >
+                                <span className="truncate text-[#e6e2d8]">
+                                  <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#e879f9]/25 font-mono text-[9px] text-[#fae8ff]">
+                                    {wIdx + 1}
+                                  </span>
+                                  {w.label}
+                                </span>
+                                <span className="shrink-0 font-mono text-[9px] text-[#a5a093]">
+                                  {w.date_label}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
       )}
@@ -836,13 +1147,32 @@ export default function DnaPanel({
                   uploadResult.ydna.terminal_haplogroup ? (
                     <>
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleJumpToClade(
+                              uploadResult.ydna!.terminal_haplogroup!,
+                              "Y-DNA"
+                            )
+                          }
+                          title="Open in Globetrekker Deep Clade Explorer"
+                          className="font-serif text-lg font-semibold text-[#f5efe2] underline decoration-[#e879f9]/55 underline-offset-4 transition hover:text-[#f5d0fe]"
+                        >
                           {uploadResult.ydna.terminal_haplogroup}
-                        </span>
+                        </button>
                         {uploadResult.ydna.terminal_snp && (
-                          <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleJumpToClade(
+                                uploadResult.ydna!.terminal_snp!,
+                                "Y-DNA"
+                              )
+                            }
+                            className="rounded border border-emerald-400/35 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200 transition hover:bg-emerald-500/35"
+                          >
                             +{uploadResult.ydna.terminal_snp}
-                          </span>
+                          </button>
                         )}
                         {uploadResult.ydna.macro_haplogroup && (
                           <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#e6e2d8]">
@@ -1014,9 +1344,19 @@ export default function DnaPanel({
                   uploadResult.mtdna.terminal_haplogroup ? (
                   <>
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-serif text-lg font-semibold text-[#f5efe2]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleJumpToClade(
+                            uploadResult.mtdna.terminal_haplogroup!,
+                            "mtDNA"
+                          )
+                        }
+                        title="Open in Globetrekker Deep Clade Explorer"
+                        className="font-serif text-lg font-semibold text-[#f5efe2] underline decoration-cyan-400/55 underline-offset-4 transition hover:text-cyan-200"
+                      >
                         {uploadResult.mtdna.terminal_haplogroup}
-                      </span>
+                      </button>
                       {uploadResult.mtdna.macro_haplogroup && (
                         <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-[#e6e2d8]">
                           Macro: {uploadResult.mtdna.macro_haplogroup}

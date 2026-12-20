@@ -160,6 +160,32 @@ export interface HaplogroupSnp {
   derived: string;
 }
 
+export interface HaplogroupWaypoint {
+  label: string;
+  lng: number;
+  lat: number;
+  date_label: string;
+  clade_stage: string;
+}
+
+export interface DeepHaplogroupMatch {
+  id: string;
+  clade_name: string;
+  type: "Y-DNA" | "mtDNA";
+  matched_snp: string | null;
+  parent_clade: string | null;
+  child_clades: string[];
+  defining_snps: string[];
+  phylogenetic_path: string[];
+  migration_anchor: HaplogroupRecord | null;
+}
+
+export interface DeepHaplogroupSearchResponse {
+  query: string;
+  total: number;
+  results: DeepHaplogroupMatch[];
+}
+
 export interface HaplogroupRecord {
   id: string;
   type: "Y-DNA" | "mtDNA";
@@ -167,9 +193,11 @@ export interface HaplogroupRecord {
   origin_coords: [number, number];
   estimated_age_ybp: number;
   key_snps: HaplogroupSnp[];
+  waypoints?: HaplogroupWaypoint[];
   dispersal_waypoints: [number, number][];
   linked_migration_ids: string[];
   summary: string;
+  deep_clade?: DeepHaplogroupMatch;
 }
 
 export interface HaplogroupsResponse {
@@ -401,6 +429,36 @@ export async function fetchHaplogroups(): Promise<HaplogroupsResponse> {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Failed to load haplogroups (${res.status})`);
+  return res.json();
+}
+
+export async function searchDeepHaplogroups(
+  query: string,
+  type?: "ALL" | "Y-DNA" | "mtDNA",
+  signal?: AbortSignal
+): Promise<DeepHaplogroupSearchResponse> {
+  const params = new URLSearchParams({ q: query });
+  if (type && type !== "ALL") params.set("type", type);
+  const res = await fetch(
+    `${API_BASE_URL}/api/haplogroups/search?${params.toString()}`,
+    { signal, cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`Haplogroup search failed (${res.status})`);
+  return res.json();
+}
+
+export async function fetchDeepHaplogroupDetail(
+  cladeId: string,
+  type?: "Y-DNA" | "mtDNA"
+): Promise<DeepHaplogroupMatch> {
+  const params = new URLSearchParams();
+  if (type) params.set("type", type);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(
+    `${API_BASE_URL}/api/haplogroups/${encodeURIComponent(cladeId)}${qs}`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`Clade '${cladeId}' not found (${res.status})`);
   return res.json();
 }
 
