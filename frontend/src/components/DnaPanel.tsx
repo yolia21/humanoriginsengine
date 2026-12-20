@@ -5,6 +5,7 @@ import {
   Activity,
   AlertCircle,
   Dna,
+  Download,
   Loader2,
   MapPin,
   Search,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import G25PcaPlot from "@/components/G25PcaPlot";
+import { exportOriginsCardPng } from "@/lib/exportOriginsCard";
 import {
   computeG25Distance,
   fetchDeepHaplogroupDetail,
@@ -1008,6 +1010,34 @@ export default function DnaPanel({
           {g25Error && (
             <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
               {g25Error}
+            </div>
+          )}
+
+          {/* Export PNG Card Action Row */}
+          {(g25Matches.length > 0 ||
+            (ancientOrigins && ancientOrigins.components.length > 0)) && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-teal-400/25 bg-teal-500/[0.06] px-3 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-teal-200">
+                Origins Summary Ready
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  exportOriginsCardPng({
+                    profileLabel: activePresetLabel,
+                    isSimulatedK36: Boolean(
+                      activePresetLabel?.toLowerCase().includes("k36") ||
+                        g25Input.trim().startsWith("Simulated_G25_K36")
+                    ),
+                    ancientOrigins,
+                    matches: g25Matches,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-400/45 bg-teal-500/20 px-2.5 py-1 font-mono text-[10px] font-medium text-teal-100 transition hover:bg-teal-500/30"
+              >
+                <Download className="h-3 w-3" />
+                <span>Export PNG Card</span>
+              </button>
             </div>
           )}
 
