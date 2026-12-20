@@ -347,8 +347,16 @@ export default function DnaPanel({
       const t5 = line.indexOf("\t", t4 + 1);
       if (t5 < 0) return;
       const alt = line.slice(t4 + 1, t5).trim().toUpperCase();
-      if (!alt || alt === "." || alt === "<NON_REF>" || alt === "<*>") {
+      if (!alt) return;
+      // Drop pure gVCF reference blocks (<NON_REF> / <*>), and drop multi-base END= reference blocks.
+      // Preserve single-site ALT="." rows so REF-derived and ancestral SNP calls are never stripped.
+      if (alt === "<NON_REF>" || alt === "<*>") {
         return;
+      }
+      if (alt === ".") {
+        if (line.includes("END=")) return;
+        // For huge (>25MB) unfiltered gVCFs with millions of single-base "." lines, skip "." to prevent OOM
+        if (file.size > 25 * 1024 * 1024) return;
       }
       keptLines.push(line);
     };
@@ -399,7 +407,16 @@ export default function DnaPanel({
       const res = await uploadRawDna(preparedFile, sex);
       setUploadResult(res);
       if (res.predicted_haplogroup) {
-        onSelectHaplogroup(res.predicted_haplogroup);
+        const terminalLabel =
+          res.ydna?.status === "called" && res.ydna.terminal_haplogroup
+            ? res.ydna.terminal_haplogroup
+            : res.mtdna?.status === "called" && res.mtdna.terminal_haplogroup
+            ? res.mtdna.terminal_haplogroup
+            : res.predicted_haplogroup.id;
+        onSelectHaplogroup({
+          ...res.predicted_haplogroup,
+          id: terminalLabel,
+        });
       } else if (sex === "female") {
         onSelectHaplogroup(null);
       }

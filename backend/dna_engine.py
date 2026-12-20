@@ -653,13 +653,18 @@ def _looks_like_vcf(text: str, filename: str) -> bool:
 
 def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
     """Stream-parse Big Y / WGS VCF or gVCF (.vcf / .vcf.gz) line-by-line with minimal RAM.
-    Fast-skips non-Y/MT rows and reference-only (<NON_REF> / ALT=.) gVCF blocks before full parsing.
+    Fast-skips non-Y/MT rows and non-tree <NON_REF>/ALT=. gVCF blocks, while preserving
+    ALL known Y-tree SNP positions (including REF-derived and ancestral 0/0 calls).
     """
     build_hint: str | None = None
     y_entries: list[tuple[str, int, str]] = []
     mt_rows: dict[int, tuple[str, str]] = {}
     derived_alt_snps: list[tuple[int, str, str]] = []
     total_valid = 0
+
+    yt = get_modern_ytree_index()
+    known_hg19: dict[int, list[int]] = yt["by_hg19"]
+    known_hg38: dict[int, list[int]] = yt["by_hg38"]
 
     line_iter = io.StringIO(lines_or_text) if isinstance(lines_or_text, str) else lines_or_text
     valid_chrom_prefixes = {
@@ -692,11 +697,6 @@ def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
         if len(parts) < 8:
             continue
 
-        # Fast-skip reference-only gVCF blocks (ALT is '.', '<NON_REF>', or '<*>')
-        alt_field = parts[4].strip().upper()
-        if alt_field in (".", "", "<NON_REF>", "<*>"):
-            continue
-
         chrom = "Y" if raw_chrom_up in ("Y", "CHRY", "24") else "MT"
 
         try:
@@ -706,16 +706,24 @@ def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
         if pos <= 0:
             continue
 
+        # Fast-skip reference-only gVCF blocks UNLESS the position is a known Y-tree SNP
+        # (preserves REF-derived and ancestral 0/0 calls while still skipping 99.9% of gVCF blocks in O(1))
+        alt_field = parts[4].strip().upper()
+        is_ref_only_alt = alt_field in (".", "", "<NON_REF>", "<*>")
+        if is_ref_only_alt:
+            if chrom != "Y" or (pos not in known_hg38 and pos not in known_hg19):
+                continue
+
         filt = parts[6].strip().upper()
         if filt not in ("PASS", ".", ""):
             continue
 
-        ref = parts[3].strip().upper()
-        if len(ref) != 1 or ref not in VALID_NUCLEOTIDES:
+        ref_raw = parts[3].strip().upper()
+        if not ref_raw:
             continue
 
         # Parse sample genotype GT (default to derived ALT if 8-col sites-only VCF)
-        gt_raw = "1"
+        gt_raw = "0" if is_ref_only_alt else "1"
         if len(parts) >= 10:
             fmt_str = parts[8]
             sample_str = parts[9]
@@ -737,13 +745,23 @@ def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
         called_base: str | None = None
         is_derived_alt = False
         alts = [a.strip() for a in alt_field.split(",")]
+        ref_base = ref_raw[0] if ref_raw[0] in VALID_NUCLEOTIDES else ""
 
         if gt_raw in ("0", "0/0", "0|0"):
-            called_base = ref
+            if len(ref_raw) == 1 and ref_base:
+                called_base = ref_base
         elif gt_raw in ("1", "1/1", "1|1"):
             alt_base = alts[0] if alts else ""
-            if len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
+            if len(ref_raw) == 1 and len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
                 called_base = alt_base
+                is_derived_alt = True
+            elif (
+                len(ref_raw) == len(alt_base)
+                and len(ref_raw) > 1
+                and ref_raw[1:] == alt_base[1:]
+                and alt_base[0] in VALID_NUCLEOTIDES
+            ):
+                called_base = alt_base[0]
                 is_derived_alt = True
         else:
             alleles = re.split(r"[/|]", gt_raw)
@@ -751,13 +769,22 @@ def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
             if not valid_alleles:
                 continue
             if all(a == "0" for a in valid_alleles):
-                called_base = ref
+                if len(ref_raw) == 1 and ref_base:
+                    called_base = ref_base
             elif all(a == valid_alleles[0] and a.isdigit() and int(a) >= 1 for a in valid_alleles):
                 alt_idx = int(valid_alleles[0]) - 1
                 if 0 <= alt_idx < len(alts):
                     alt_base = alts[alt_idx]
-                    if len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
+                    if len(ref_raw) == 1 and len(alt_base) == 1 and alt_base in VALID_NUCLEOTIDES:
                         called_base = alt_base
+                        is_derived_alt = True
+                    elif (
+                        len(ref_raw) == len(alt_base)
+                        and len(ref_raw) > 1
+                        and ref_raw[1:] == alt_base[1:]
+                        and alt_base[0] in VALID_NUCLEOTIDES
+                    ):
+                        called_base = alt_base[0]
                         is_derived_alt = True
 
         if called_base is None:
@@ -769,8 +796,8 @@ def parse_bigy_vcf(lines_or_text: Any, filename: str) -> dict[str, Any]:
 
         if chrom == "Y":
             y_entries.append((marker_id, pos, called_base))
-            if is_derived_alt and called_base != ref:
-                derived_alt_snps.append((pos, ref, called_base))
+            if is_derived_alt and ref_base and called_base != ref_base:
+                derived_alt_snps.append((pos, ref_base, called_base))
         elif chrom == "MT" and 1 <= pos <= 16569:
             mt_rows[pos] = (marker_id, called_base)
 

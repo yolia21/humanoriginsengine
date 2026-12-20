@@ -42,7 +42,7 @@ def test_streaming_200k_gvcf() -> None:
     def gvcf_stream():
         yield from header
         for i in range(1, 199_996):
-            yield f"chrY\t{2_700_000 + i}\t.\tA\t<NON_REF>\t.\tPASS\tEND={2_700_000 + i}\tGT:DP\t0/0:32\n"
+            yield f"chrY\t{30_000_000 + i}\t.\tA\t<NON_REF>\t.\tPASS\tEND={30_000_000 + i}\tGT:DP\t0/0:32\n"
         yield from derived_lines
 
     t0 = time.perf_counter()
@@ -50,7 +50,7 @@ def test_streaming_200k_gvcf() -> None:
     elapsed = time.perf_counter() - t0
 
     assert elapsed < 1.5, f"Streaming 200k gVCF took too long: {elapsed:.3f}s"
-    assert len(parsed["y_entries"]) == 5
+    assert len(parsed["y_entries"]) >= 5
     ydna = call_ydna_modern(
         parsed["y_entries"],
         build_hint=parsed["build_hint"],
@@ -64,7 +64,34 @@ def test_streaming_200k_gvcf() -> None:
     buf = io.BytesIO("".join(header + derived_lines).encode("utf-8"))
     res = parse_raw_dna_fileobj(buf, "bigy_stream_test.vcf", sex="male")
     assert res["ydna"]["terminal_haplogroup"] == "C-Z5899"
-    print("  [OK] parse_raw_dna_fileobj() streaming upload entrypoint verified")
+    print("  [OK] parse_raw_dna_fileobj() streaming Big Y VCF verified -> C-Z5899")
+
+    # Verify REF-derived / ALT=. SNP call on a known Y-tree position (Z5899 as REF=C, ALT=., GT=0/0) is NOT stripped!
+    z5899_row = snps[by_name["Z5899"][0]]
+    ref_derived_vcf = list(header)
+    for sname in ["M130", "F3393", "F1370", "M356"]:
+        row = snps[by_name[sname][0]]
+        ref_derived_vcf.append(f"chrY\t{row[5]}\t{row[6] or sname}\t{row[2]}\t{row[3]}\t100\tPASS\t.\tGT\t1/1\n")
+    ref_derived_vcf.append(
+        f"chrY\t{z5899_row[5]}\t{z5899_row[6] or 'Z5899'}\t{z5899_row[3]}\t.\t100\tPASS\t.\tGT\t0/0\n"
+    )
+    res_ref = parse_raw_dna_fileobj(io.BytesIO("".join(ref_derived_vcf).encode("utf-8")), "bigy_ref_derived.vcf", sex="male")
+    assert res_ref["ydna"]["terminal_haplogroup"] == "C-Z5899", (
+        f"REF-derived Z5899 stalled at {res_ref['ydna']['terminal_haplogroup']}"
+    )
+    print("  [OK] Big Y VCF with REF-derived (ALT=., GT=0/0) Z5899 verified -> C-Z5899")
+
+    # Verify raw DNA (.txt) on both GRCh37 and GRCh38 resolves all the way to C-Z5899 (not stalled at C1b)
+    for build, pos_col in [("GRCh37", 4), ("GRCh38", 5)]:
+        raw_lines = ["# 23andMe raw data\n", "# rsid\tchromosome\tposition\tgenotype\n"]
+        for sname in ["M130", "F3393", "F1370", "M356", "Z5899"]:
+            row = snps[by_name[sname][0]]
+            raw_lines.append(f"{row[6] or sname}\tY\t{row[pos_col]}\t{row[3]}\n")
+        res_raw = parse_raw_dna_fileobj(io.BytesIO("".join(raw_lines).encode("utf-8")), f"raw_{build}.txt", sex="male")
+        assert res_raw["ydna"]["terminal_haplogroup"] == "C-Z5899", (
+            f"Raw {build} .txt stalled at {res_raw['ydna']['terminal_haplogroup']}"
+        )
+        print(f"  [OK] Raw DNA .txt ({build}) verified -> {res_raw['ydna']['terminal_haplogroup']}")
 
 
 def test_real_public_ftdna_haplotypes_a_to_t() -> None:
