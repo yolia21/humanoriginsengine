@@ -511,6 +511,7 @@ export interface YStrPredictionItem {
   clade: string;
   macro_clade?: string;
   ytree_clade?: string;
+  upstream_lineage?: string[] | null;
   probability_pct: number;
   matched_markers: number;
   avg_step_diff: number;

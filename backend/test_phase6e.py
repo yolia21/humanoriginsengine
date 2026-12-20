@@ -79,9 +79,10 @@ def test_subclade_bayesian_ystr_predictor() -> None:
     sub_by_name = {s["clade"]: s for s in lib["subclades"]}
     assert len(sub_by_name) >= 85, f"Expected >=85 subclades, got {len(sub_by_name)}"
 
-    # Verify all 14 required subclades predict as #1 with high confidence
+    # Verify all 15 required subclades predict as #1 with high confidence
     targets = [
-        ("C-Z5899 / C-SK1000", 85.0),
+        ("C-Z5899", 85.0),
+        ("C-SK1000", 85.0),
         ("G1a1 (P20)", 80.0),
         ("R1a-Z93 (Indo-Iranian / South Asia)", 55.0),
         ("R1b-M269 (Western Europe / Steppe)", 40.0),
@@ -115,14 +116,23 @@ def test_subclade_bayesian_ystr_predictor() -> None:
             f"hallmarks={top1['hallmark_matches']}, anchor={top1['migration_anchor']['id']})"
         )
 
+    # Verify exact upstream lineage chain on C-SK1000
+    sk_modal = sub_by_name["C-SK1000"]["modal"]
+    sk_res = predict_haplogroup_from_strs(" ".join(str(sk_modal[m]) for m in FTDNA_Y37_ORDER))
+    expected_chain = ["C-Z5899", "C-Z12335", "C-SK994", "C-SK989", "C-SK1000"]
+    assert sk_res["top_predictions"][0]["upstream_lineage"] == expected_chain, (
+        f"Unexpected C-SK1000 lineage: {sk_res['top_predictions'][0].get('upstream_lineage')}"
+    )
+    print(f"  [OK] C-SK1000 lineage chain -> {' -> '.join(expected_chain)}")
+
     # Specifically verify a realistic noisy C-Z5899 profile (2 fast-marker mutations) NEVER calls R1b!
-    c_modal = dict(sub_by_name["C-Z5899 / C-SK1000"]["modal"])
+    c_modal = dict(sub_by_name["C-Z5899"]["modal"])
     c_modal["CDYa"] += 2
     c_modal["DYS449"] -= 1
     noisy_c_str = " ".join(str(c_modal[m]) for m in FTDNA_Y37_ORDER)
     res_noisy = predict_haplogroup_from_strs(noisy_c_str)
     top1_noisy = res_noisy["top_predictions"][0]
-    assert top1_noisy["clade"] == "C-Z5899 / C-SK1000", f"Noisy C-Z5899 misclassified as {top1_noisy['clade']}"
+    assert top1_noisy["clade"] == "C-Z5899", f"Noisy C-Z5899 misclassified as {top1_noisy['clade']}"
     assert top1_noisy["probability_pct"] >= 85.0, (
         f"Expected >=85% for noisy C-Z5899, got {top1_noisy['probability_pct']}%"
     )

@@ -1229,6 +1229,12 @@ export default function DnaPanel({
                             </span>
                           )}
                         </div>
+                        {pred.upstream_lineage &&
+                          pred.upstream_lineage.length > 0 && (
+                            <div className="mt-1.5 rounded bg-black/35 px-2 py-1 font-mono text-[9px] leading-relaxed text-[#c5c0b4]">
+                              {pred.upstream_lineage.join(" → ")}
+                            </div>
+                          )}
                       </button>
                     ))}
                   </div>
