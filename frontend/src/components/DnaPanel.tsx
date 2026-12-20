@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertCircle,
+  Check,
+  Copy,
   Dna,
   Download,
   Loader2,
@@ -16,9 +18,11 @@ import {
 import G25PcaPlot from "@/components/G25PcaPlot";
 import { exportOriginsCardPng } from "@/lib/exportOriginsCard";
 import {
+  computeDistances,
   parseG25Rows,
   solveCustomAdmixture,
   type AdcPenalty,
+  type G25DistanceEntry,
   type VahaduoResult,
 } from "@/lib/vahaduoSolver";
 import {
@@ -166,8 +170,15 @@ export default function DnaPanel({
   const [vahaduoResult, setVahaduoResult] = useState<VahaduoResult | null>(
     null
   );
+  const [vahaduoDistances, setVahaduoDistances] = useState<G25DistanceEntry[]>(
+    []
+  );
+  const [vahaduoOutputTab, setVahaduoOutputTab] = useState<
+    "single" | "distance"
+  >("single");
+  const [vahaduoDistLimit, setVahaduoDistLimit] = useState<25 | 50 | "all">(25);
+  const [copiedVahaduoDist, setCopiedVahaduoDist] = useState(false);
   const [vahaduoError, setVahaduoError] = useState<string | null>(null);
-  const [showVahaduoDistances, setShowVahaduoDistances] = useState(false);
   const [isLoadingHgPreset, setIsLoadingHgPreset] = useState(false);
   const [internalAncientOrigins, setInternalAncientOrigins] =
     useState<AncientOriginsResult | null>(null);
@@ -380,15 +391,36 @@ export default function DnaPanel({
       return;
     }
     try {
-      const res = solveCustomAdmixture(parsedTargets[0], parsedSources, {
+      const targetRow = parsedTargets[0];
+      const dists = computeDistances(targetRow, parsedSources);
+      const res = solveCustomAdmixture(targetRow, parsedSources, {
         adc: vahaduoAdc,
         aggregate: vahaduoAggregate,
       });
-      setVahaduoResult(res);
+      setVahaduoDistances(dists);
+      setVahaduoResult({ ...res, distances: dists });
     } catch (err) {
       setVahaduoError(
         (err as Error).message || "Failed to solve custom G25 model."
       );
+    }
+  };
+
+  const handleCopyVahaduoDistances = async () => {
+    if (vahaduoDistances.length === 0) return;
+    const slice =
+      vahaduoDistLimit === "all"
+        ? vahaduoDistances
+        : vahaduoDistances.slice(0, vahaduoDistLimit);
+    const text = slice
+      .map((d, i) => `${i + 1}\t${d.distance.toFixed(4)}\t${d.label}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedVahaduoDist(true);
+      setTimeout(() => setCopiedVahaduoDist(false), 1800);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -1142,125 +1174,214 @@ export default function DnaPanel({
 
               {vahaduoResult && (
                 <div className="space-y-3">
-                  {/* Fit Distance + Stacked Bar + Ranked Breakdown */}
-                  <div className="rounded-xl border border-teal-400/35 bg-teal-500/[0.06] p-3 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                  {/* Top Summary Pill: #1 Closest Source + Distance */}
+                  {vahaduoDistances.length > 0 && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/[0.08] px-3 py-2 text-[11px]">
                       <div className="min-w-0">
-                        <div className="truncate font-serif text-base font-semibold text-[#f7f2e7]">
-                          {vahaduoResult.targetLabel.replace(/_/g, " ")}
-                        </div>
-                        <div className="font-mono text-[9.5px] text-[#9c9789]">
-                          {vahaduoResult.sourceCount} sources · ADC{" "}
-                          {vahaduoResult.adc === 0
-                            ? "Off"
-                            : `${vahaduoResult.adc}×`}
+                        <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-300">
+                          #1 Closest Source
+                        </span>
+                        <div className="truncate font-semibold text-[#f7f2e7]">
+                          {vahaduoDistances[0].label.replace(/_/g, " ")}
                         </div>
                       </div>
-                      {(() => {
-                        const d = vahaduoResult.fitDistance;
-                        const label =
-                          d < 0.025
-                            ? "Tight Fit"
-                            : d <= 0.045
-                            ? "Good Fit"
-                            : "Moderate Fit";
-                        const cls =
-                          d < 0.025
-                            ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
-                            : d <= 0.045
-                            ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                            : "border-rose-400/40 bg-rose-500/15 text-rose-200";
-                        return (
-                          <span
-                            className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[9.5px] ${cls}`}
-                          >
-                            Distance: {d.toFixed(4)} · {label}
-                          </span>
-                        );
-                      })()}
+                      <span className="shrink-0 rounded-full border border-emerald-400/40 bg-black/35 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-200">
+                        {vahaduoDistances[0].distance.toFixed(4)}
+                      </span>
                     </div>
+                  )}
 
-                    {/* Stacked Bar */}
-                    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                      {vahaduoResult.components.map((comp) => (
-                        <div
-                          key={`v-stack-${comp.label}`}
-                          title={`${comp.label}: ${comp.percentage.toFixed(1)}%`}
-                          style={{
-                            width: `${comp.percentage}%`,
-                            backgroundColor: comp.color,
-                          }}
-                        />
-                      ))}
-                    </div>
-
-                    {/* Ranked Component Bars */}
-                    <div className="space-y-1.5">
-                      {vahaduoResult.components.map((comp) => (
-                        <div key={`v-row-${comp.label}`} className="space-y-0.5">
-                          <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ backgroundColor: comp.color }}
-                              />
-                              <span className="truncate font-medium text-[#f5efe2]">
-                                {comp.label}
-                              </span>
-                            </div>
-                            <span className="shrink-0 font-mono text-[11px] font-semibold text-[#f7e6bf]">
-                              {comp.percentage.toFixed(1)}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                width: `${Math.min(100, Math.max(2, comp.percentage))}%`,
-                                backgroundColor: comp.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Collapsible Closest Sources (Distance) */}
-                  <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                  {/* Explicit Single (%) vs Distance Output Tabs */}
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
                     <button
                       type="button"
-                      onClick={() => setShowVahaduoDistances((v) => !v)}
-                      className="flex w-full items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#c5c0b4] hover:text-white"
+                      onClick={() => setVahaduoOutputTab("single")}
+                      className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                        vahaduoOutputTab === "single"
+                          ? "bg-teal-500/22 text-teal-100 ring-1 ring-teal-400/50"
+                          : "text-[#9c9789] hover:text-white"
+                      }`}
                     >
-                      <span>
-                        Closest Sources (Distance ·{" "}
-                        {vahaduoResult.distances.length})
-                      </span>
-                      <span>{showVahaduoDistances ? "Hide ▲" : "Show ▼"}</span>
+                      Single (Admixture %)
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setVahaduoOutputTab("distance")}
+                      className={`rounded-lg py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+                        vahaduoOutputTab === "distance"
+                          ? "bg-[#e879f9]/22 text-[#fae8ff] ring-1 ring-[#e879f9]/50"
+                          : "text-[#9c9789] hover:text-white"
+                      }`}
+                    >
+                      Distance ({vahaduoDistances.length})
+                    </button>
+                  </div>
 
-                    {showVahaduoDistances && (
-                      <div className="mt-2.5 space-y-1">
-                        {vahaduoResult.distances.slice(0, 15).map((d, idx) => (
+                  {vahaduoOutputTab === "single" ? (
+                    <div className="rounded-xl border border-teal-400/35 bg-teal-500/[0.06] p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-serif text-base font-semibold text-[#f7f2e7]">
+                            {vahaduoResult.targetLabel.replace(/_/g, " ")}
+                          </div>
+                          <div className="font-mono text-[9.5px] text-[#9c9789]">
+                            {vahaduoResult.sourceCount} sources · ADC{" "}
+                            {vahaduoResult.adc === 0
+                              ? "Off"
+                              : `${vahaduoResult.adc}×`}
+                          </div>
+                        </div>
+                        {(() => {
+                          const d = vahaduoResult.fitDistance;
+                          const label =
+                            d < 0.025
+                              ? "Tight Fit"
+                              : d <= 0.045
+                              ? "Good Fit"
+                              : "Moderate Fit";
+                          const cls =
+                            d < 0.025
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                              : d <= 0.045
+                              ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                              : "border-rose-400/40 bg-rose-500/15 text-rose-200";
+                          return (
+                            <span
+                              className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[9.5px] ${cls}`}
+                            >
+                              Distance: {d.toFixed(4)} · {label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+
+                      {/* Stacked Bar */}
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                        {vahaduoResult.components.map((comp) => (
                           <div
-                            key={`vd-${idx}-${d.label}`}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px]"
+                            key={`v-stack-${comp.label}`}
+                            title={`${comp.label}: ${comp.percentage.toFixed(1)}%`}
+                            style={{
+                              width: `${comp.percentage}%`,
+                              backgroundColor: comp.color,
+                            }}
+                          />
+                        ))}
+                      </div>
+
+                      {/* Ranked Component Bars */}
+                      <div className="space-y-1.5">
+                        {vahaduoResult.components.map((comp) => (
+                          <div
+                            key={`v-row-${comp.label}`}
+                            className="space-y-0.5"
                           >
-                            <span className="truncate text-[#e6e2d8]">
-                              <span className="mr-1.5 font-mono text-[9.5px] text-teal-300">
-                                #{idx + 1}
+                            <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: comp.color }}
+                                />
+                                <span className="truncate font-medium text-[#f5efe2]">
+                                  {comp.label}
+                                </span>
+                              </div>
+                              <span className="shrink-0 font-mono text-[11px] font-semibold text-[#f7e6bf]">
+                                {comp.percentage.toFixed(1)}%
                               </span>
-                              {d.label.replace(/_/g, " ")}
-                            </span>
-                            <span className="shrink-0 font-mono text-[10.5px] text-[#f5d0fe]">
-                              {d.distance.toFixed(4)}
-                            </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{
+                                  width: `${Math.min(100, Math.max(2, comp.percentage))}%`,
+                                  backgroundColor: comp.color,
+                                }}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    /* Distance Tab: Ranked Closest Source Table */
+                    <div className="rounded-xl border border-[#e879f9]/30 bg-white/[0.025] p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-0.5">
+                          {(
+                            [
+                              { id: 25, label: "Top 25" },
+                              { id: 50, label: "Top 50" },
+                              { id: "all", label: "All" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={String(opt.id)}
+                              type="button"
+                              onClick={() => setVahaduoDistLimit(opt.id)}
+                              className={`rounded px-2 py-0.5 font-mono text-[9.5px] transition ${
+                                vahaduoDistLimit === opt.id
+                                  ? "bg-[#e879f9]/25 font-semibold text-[#fae8ff]"
+                                  : "text-[#9c9789] hover:text-white"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleCopyVahaduoDistances}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2 py-1 font-mono text-[9.5px] text-[#e6e2d8] transition hover:border-teal-400/50 hover:text-white"
+                        >
+                          {copiedVahaduoDist ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-300" />
+                              <span className="text-emerald-200">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Copy Distances</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="space-y-1">
+                        {(vahaduoDistLimit === "all"
+                          ? vahaduoDistances
+                          : vahaduoDistances.slice(0, vahaduoDistLimit)
+                        ).map((d, idx) => {
+                          const badgeCls =
+                            d.distance < 0.02
+                              ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                              : d.distance <= 0.05
+                              ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                              : "border-slate-500/40 bg-slate-500/15 text-slate-300";
+                          return (
+                            <div
+                              key={`vd-${idx}-${d.label}`}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-black/30 px-2.5 py-1.5 text-[11px]"
+                            >
+                              <span className="min-w-0 truncate text-[#e6e2d8]">
+                                <span className="mr-1.5 font-mono text-[9.5px] text-teal-300">
+                                  #{idx + 1}
+                                </span>
+                                {d.label.replace(/_/g, " ")}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${badgeCls}`}
+                              >
+                                {d.distance.toFixed(4)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
