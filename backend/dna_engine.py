@@ -37,6 +37,7 @@ G25_REFERENCE_PATH = DATA_DIR / "g25_reference.json"
 
 MODERN_G25_TXT = DNA_DIR / "Global25_PCA_modern_pop_averages_scaled.txt"
 ANCIENT_G25_TXT = DNA_DIR / "Global25_PCA_pop_averages_scaled.txt"
+ANCIENT_ORIGINS_G25_TXT = DNA_DIR / "ancient_origins_g25.txt"
 
 YTREE_MODERN_GZ = DNA_DIR / "ytree_modern.json.gz"
 
@@ -47,6 +48,7 @@ RSRS_FASTA = DNA_DIR / "RSRS.fasta"
 
 _YHAPLO_LOCK = threading.Lock()
 _G25_CACHE: dict[str, Any] | None = None
+_ANCIENT_ORIGINS_CACHE: dict[str, Any] | None = None
 _PHYLOTREE_CACHE: dict[str, Any] | None = None
 _YTREE_CACHE: dict[str, Any] | None = None
 
@@ -344,6 +346,144 @@ def parse_g25_vector(raw_input: str | list[float]) -> np.ndarray:
     return np.array(floats, dtype=np.float64)
 
 
+def _project_onto_simplex(v: np.ndarray) -> np.ndarray:
+    """Exact Euclidean projection onto the probability simplex {w >= 0, sum(w) = 1}."""
+    u = np.sort(v)[::-1]
+    cssv = np.cumsum(u) - 1.0
+    ind = np.arange(1, len(v) + 1)
+    cond = u - cssv / ind > 0
+    rho = int(ind[cond][-1])
+    theta = float(cssv[cond][-1]) / float(rho)
+    return np.maximum(v - theta, 0.0)
+
+
+def get_ancient_origins_index() -> dict[str, Any]:
+    """Load and cache the 34-row Hunter-Gatherer & Neolithic Farmer G25 reference matrix."""
+    global _ANCIENT_ORIGINS_CACHE
+    if _ANCIENT_ORIGINS_CACHE is not None:
+        return _ANCIENT_ORIGINS_CACHE
+
+    labels: list[str] = []
+    group_keys: list[str] = []
+    vectors: list[list[float]] = []
+
+    if ANCIENT_ORIGINS_G25_TXT.exists():
+        with ANCIENT_ORIGINS_G25_TXT.open("r", encoding="utf-8", newline="") as f:
+            for row in csv.reader(f):
+                if len(row) != 26:
+                    continue
+                label = row[0].strip()
+                if not label:
+                    continue
+                try:
+                    vec = [float(x) for x in row[1:]]
+                except ValueError:
+                    continue
+                labels.append(label)
+                group_keys.append(label.split(":")[0].strip())
+                vectors.append(vec)
+
+    # A has shape (25, K) so A @ w reconstructs the 25-dim G25 vector
+    A = (
+        np.array(vectors, dtype=np.float64).T
+        if vectors
+        else np.empty((25, 0), dtype=np.float64)
+    )
+    gram = A.T @ A if A.shape[1] > 0 else np.empty((0, 0), dtype=np.float64)
+    lipschitz = float(np.linalg.eigvalsh(gram)[-1]) if gram.size > 0 else 1.0
+    if lipschitz <= 0:
+        lipschitz = 1.0
+
+    _ANCIENT_ORIGINS_CACHE = {
+        "labels": labels,
+        "group_keys": group_keys,
+        "A": A,
+        "gram": gram,
+        "step_size": 1.0 / lipschitz,
+    }
+    return _ANCIENT_ORIGINS_CACHE
+
+
+def compute_ancient_origins(coords: str | list[float] | np.ndarray) -> dict[str, Any]:
+    """Solve simplex-constrained least-squares admixture:
+    minimize ||A @ w - target||_2^2 subject to w >= 0, sum(w) == 1.
+    """
+    target = (
+        coords.astype(np.float64)
+        if isinstance(coords, np.ndarray)
+        else parse_g25_vector(coords)
+    )
+    ao = get_ancient_origins_index()
+    A: np.ndarray = ao["A"]
+    gram: np.ndarray = ao["gram"]
+    step: float = ao["step_size"]
+    group_keys: list[str] = ao["group_keys"]
+
+    k = A.shape[1]
+    if k == 0:
+        return {"fit_distance": 0.0, "components": []}
+
+    b = A.T @ target
+    w = np.full(k, 1.0 / k, dtype=np.float64)
+    y = w.copy()
+    t_fista = 1.0
+
+    # Accelerated projected gradient (FISTA) with adaptive gradient restart
+    for _ in range(1500):
+        grad = gram @ y - b
+        w_next = _project_onto_simplex(y - step * grad)
+        if float(np.max(np.abs(w_next - w))) < 1e-10:
+            w = w_next
+            break
+        # Adaptive restart when momentum opposes descent direction
+        if float(np.dot(y - w_next, w_next - w)) > 0.0:
+            t_fista = 1.0
+            y = w_next.copy()
+        else:
+            t_next = 0.5 * (1.0 + np.sqrt(1.0 + 4.0 * t_fista * t_fista))
+            y = w_next + ((t_fista - 1.0) / t_next) * (w_next - w)
+            t_fista = t_next
+        w = w_next
+
+    fit_distance = float(np.linalg.norm(A @ w - target))
+
+    # Aggregate weights by top-level group_key (before first ':')
+    grouped: dict[str, float] = defaultdict(float)
+    for gkey, weight in zip(group_keys, w):
+        grouped[gkey] += float(weight)
+
+    # Convert to percentages, drop < 0.4%, re-normalize remaining to sum to 100.0%
+    kept = [(gkey, val * 100.0) for gkey, val in grouped.items() if val * 100.0 >= 0.4]
+    kept.sort(key=lambda item: -item[1])
+
+    if not kept:
+        best_gkey, best_val = max(grouped.items(), key=lambda item: item[1])
+        kept = [(best_gkey, best_val * 100.0)]
+
+    total_kept = sum(pct for _, pct in kept)
+    normalized = [(gkey, (pct / total_kept) * 100.0) for gkey, pct in kept]
+
+    rounded_items = [
+        {
+            "name": gkey.replace("_", " "),
+            "percentage": round(pct, 1),
+            "group_key": gkey,
+        }
+        for gkey, pct in normalized
+    ]
+    # Reconcile 0.1% rounding residual on the largest component so sum == 100.0%
+    residual = round(100.0 - sum(c["percentage"] for c in rounded_items), 1)
+    if rounded_items and abs(residual) <= 0.5:
+        rounded_items[0]["percentage"] = round(
+            rounded_items[0]["percentage"] + residual, 1
+        )
+
+    return {
+        "fit_distance": round(fit_distance, 4),
+        "components": rounded_items,
+    }
+
+
 def compute_g25_distances(
     raw_input: str | list[float],
     top_n: int = 10,
@@ -356,6 +496,7 @@ def compute_g25_distances(
         )
 
     target_vec = parse_g25_vector(raw_input)
+    ancient_origins = compute_ancient_origins(target_vec)
     idx = get_g25_index()
 
     populations: list[dict[str, Any]] = idx[norm_filter]
@@ -368,6 +509,7 @@ def compute_g25_distances(
             "total_modern": len(idx["modern"]),
             "total_ancient": len(idx["ancient"]),
             "matches": [],
+            "ancient_origins": ancient_origins,
         }
 
     dists = np.linalg.norm(matrix - target_vec, axis=1)
@@ -394,6 +536,7 @@ def compute_g25_distances(
         "total_modern": len(idx["modern"]),
         "total_ancient": len(idx["ancient"]),
         "matches": top_matches,
+        "ancient_origins": ancient_origins,
     }
 
 

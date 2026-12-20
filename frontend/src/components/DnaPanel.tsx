@@ -17,6 +17,7 @@ import {
   fetchG25Presets,
   fetchHaplogroups,
   uploadRawDna,
+  type AncientOriginsResult,
   type BiologicalSex,
   type DnaUploadResponse,
   type G25EraFilter,
@@ -24,6 +25,55 @@ import {
   type G25Preset,
   type HaplogroupRecord,
 } from "@/lib/api";
+
+const ANCIENT_ORIGIN_COLORS: Record<string, string> = {
+  Zagros_Neolithic_Farmer: "#f59e0b",
+  Ancient_Ancestral_South_Indian: "#10b981",
+  Anatolian_Neolithic_Farmer: "#38bdf8",
+  "East_European_Hunter-Gatherer": "#818cf8",
+  "West_European_Hunter-Gatherer": "#6366f1",
+  "Caucasus_Hunter-Gatherer": "#e879f9",
+  "Natufian_Hunter-Gatherer": "#fbbf24",
+  North_African_Neolithic_Farmer: "#fb923c",
+  Yellow_River_Neolithic_Farmer: "#f43f5e",
+  Southeast_Asian_Neolithic_Farmer: "#14b8a6",
+  "Baikal_Hunter-Gatherer": "#22d3ee",
+  "Amur_River_Hunter-Gatherer": "#06b6d4",
+  "East_Siberian_Hunter-Gatherer": "#60a5fa",
+  "Jomon_Hunter-Gatherer": "#ec4899",
+  East_African_Pastoralist: "#a3e635",
+  "Sub-Saharan_African": "#84cc16",
+  "North_American_Hunter-Gatherer": "#c084fc",
+  "South_American_Hunter-Gatherer": "#a855f7",
+  Melanesian: "#2dd4bf",
+  Australian: "#34d399",
+};
+
+function getAncientOriginColor(groupKey: string): string {
+  return ANCIENT_ORIGIN_COLORS[groupKey] ?? "#d8b56c";
+}
+
+function getFitQuality(fitDistance: number): {
+  label: string;
+  classes: string;
+} {
+  if (fitDistance < 0.025) {
+    return {
+      label: "Excellent",
+      classes: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
+    };
+  }
+  if (fitDistance <= 0.045) {
+    return {
+      label: "Good",
+      classes: "border-amber-400/40 bg-amber-500/15 text-amber-200",
+    };
+  }
+  return {
+    label: "Moderate",
+    classes: "border-rose-400/40 bg-rose-500/15 text-rose-200",
+  };
+}
 
 type DnaSubMode = "haplogroups" | "g25" | "upload";
 
@@ -62,6 +112,8 @@ export default function DnaPanel({
   );
   const [isComputingG25, setIsComputingG25] = useState(false);
   const [g25Error, setG25Error] = useState<string | null>(null);
+  const [ancientOrigins, setAncientOrigins] =
+    useState<AncientOriginsResult | null>(null);
 
   // Raw DNA upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -122,6 +174,7 @@ export default function DnaPanel({
       const res = await computeG25Distance(coords, targetFilter);
       onSetG25Matches(res.matches);
       setG25ActiveRefs(res.total_references);
+      setAncientOrigins(res.ancient_origins ?? null);
     } catch (err) {
       setG25Error((err as Error).message || "Failed to compute G25 distance.");
     } finally {
@@ -444,6 +497,7 @@ export default function DnaPanel({
                   type="button"
                   onClick={() => {
                     onSetG25Matches([]);
+                    setAncientOrigins(null);
                     setActivePresetLabel(null);
                   }}
                   className="rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-xs text-[#9c9789] hover:text-white"
@@ -457,6 +511,59 @@ export default function DnaPanel({
           {g25Error && (
             <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
               {g25Error}
+            </div>
+          )}
+
+          {/* Ancient Origins (Hunter-Gatherer & Neolithic Farmer Admixture) */}
+          {ancientOrigins && ancientOrigins.components.length > 0 && (
+            <div className="rounded-xl border border-[#d8b56c]/35 bg-[#d8b56c]/[0.06] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#f2d699]">
+                    Ancient Origins
+                  </div>
+                  <div className="text-[10px] text-[#9c9789]">
+                    Hunter-Gatherer &amp; Neolithic Farmer Model
+                  </div>
+                </div>
+                {(() => {
+                  const fit = getFitQuality(ancientOrigins.fit_distance);
+                  return (
+                    <span
+                      className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] ${fit.classes}`}
+                    >
+                      Fit {ancientOrigins.fit_distance.toFixed(4)} · {fit.label}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              <div className="space-y-2">
+                {ancientOrigins.components.map((comp) => {
+                  const barColor = getAncientOriginColor(comp.group_key);
+                  return (
+                    <div key={comp.group_key} className="space-y-1">
+                      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                        <span className="truncate font-medium text-[#f5efe2]">
+                          {comp.name}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] font-semibold text-[#f7e6bf]">
+                          {comp.percentage.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.min(100, Math.max(2, comp.percentage))}%`,
+                            backgroundColor: barColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 

@@ -192,12 +192,24 @@ export interface G25Match {
   distance: number;
 }
 
+export interface AncientOriginComponent {
+  name: string;
+  percentage: number;
+  group_key: string;
+}
+
+export interface AncientOriginsResult {
+  fit_distance: number;
+  components: AncientOriginComponent[];
+}
+
 export interface G25DistanceResponse {
   filter: G25EraFilter;
   total_references: number;
   total_modern: number;
   total_ancient: number;
   matches: G25Match[];
+  ancient_origins?: AncientOriginsResult;
 }
 
 export interface YdnaSnpCall {

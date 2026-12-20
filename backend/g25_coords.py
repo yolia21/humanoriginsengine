@@ -839,6 +839,73 @@ def _jitter_same_centroid(name: str, lng: float, lat: float) -> tuple[float, flo
     return round(lng + dlng, 4), round(lat + dlat, 4)
 
 
+# 4. Priority Sub-Regional Keyword Rules (evaluated BEFORE generic country/caste prefixes!)
+# Each entry: (exact_tokens_or_phrases, lng, lat, region_label)
+SUBREGIONAL_KEYWORD_RULES: list[tuple[tuple[str, ...], float, float, str]] = [
+    # --- South Asia Sub-Regions ---
+    (("sri_lanka", "sri_lankan", "sinhala", "sinhalese"), 80.77, 7.87, "Sri Lanka"),
+    (("tamil_nadu", "tamil", "vellalar", "pallar", "pallan", "piramalai", "irula", "mala", "pulliyar", "iyengar", "iyer", "nadar", "sakilli"), 78.66, 11.13, "Tamil Nadu (South India)"),
+    (("west_bengal", "bengal", "bengali", "bangladesh", "dhaka", "chittagong", "sylhet", "mondal"), 88.36, 22.57, "West Bengal / Bengal"),
+    (("gujarat", "gujarati", "patel", "lohana", "kutch", "kathiawar", "bharuch", "audichya", "bardai", "nagar"), 72.57, 23.02, "Gujarat (Western India)"),
+    (("punjab", "punjabi", "jatt", "jat", "khatri", "arora", "lahore", "potohar", "kamboj", "lubana", "arain", "tarkhan"), 74.35, 31.52, "Punjab"),
+    (("sindh", "sindhi", "karachi"), 68.37, 25.39, "Sindh (Pakistan)"),
+    (("kerala", "malayalam", "nair", "nasrani", "cochin", "ezhava", "nambudiri", "knanaya", "mappila", "thiyya", "pulaya", "poduval", "kurichiya", "saliya"), 76.27, 10.85, "Kerala (Southwest India)"),
+    (("maharashtra", "maratha", "marathi", "konkani", "konkan", "chitpavan", "deshastha", "mumbai"), 73.86, 18.52, "Maharashtra / Konkan"),
+    (("uttar_pradesh", "awadh", "awadhi", "braj", "lucknow", "kanpur", "bhojpuri", "brahmin_up", "chamar", "dharkar", "tyagi"), 80.95, 26.85, "Uttar Pradesh (North India)"),
+    (("bihar", "maithil", "bhumihar", "dusadh"), 85.14, 25.60, "Bihar (Eastern Gangetic Plain)"),
+    (("rajasthan", "rajasthani", "marwari", "rajput", "meena"), 75.79, 26.91, "Rajasthan (Northwest India)"),
+    (("kashmir", "kashmiri", "pandit", "burusho", "dardic", "kalash", "kho", "jammu", "dogra", "ajk", "mirpuri", "balti", "kohistani"), 74.80, 34.08, "Kashmir / Gilgit-Baltistan"),
+    (("telugu", "andhra", "telangana", "reddy", "kamma", "velama", "niyogi", "vaidiki", "chenchu", "madiga", "relli"), 79.74, 15.91, "Andhra Pradesh & Telangana"),
+    (("kannada", "kannadi", "karnataka", "kodava", "tulu", "vokkaliga", "hakkipikki", "bunt"), 75.71, 15.32, "Karnataka (South India)"),
+    (("odisha", "odia", "oriya", "juang", "ho", "santhal", "munda", "bhumij", "bonda", "gadaba", "khonda", "khandayat", "asur", "birhor", "dhurwa"), 85.10, 20.95, "Odisha / Jharkhand"),
+    (("assam", "assamese", "manipur", "manipuri", "naga", "mizo", "tripuri", "khasi", "garo", "hmar", "kuki", "kom", "nyishi", "jamatia", "riang"), 92.94, 26.20, "Northeast India"),
+    (("baloch", "balochi", "brahui", "makrani"), 66.97, 28.49, "Balochistan"),
+    (("pashtun", "pathan", "yusufzai", "tarkalani", "uthmankhel", "khattak", "bettani", "peshawar"), 71.52, 34.02, "Khyber Pakhtunkhwa / Peshawar"),
+    (("nepal", "nepali", "gurung", "tamang", "tharu", "sherpa", "magar", "newar", "bahun", "damai", "rai", "kusunda"), 84.12, 28.39, "Nepal (Himalayas)"),
+    (("himachal", "uttarakhand", "garhwal", "pahari"), 78.20, 30.80, "Western Himalayas (India)"),
+    (("haryana", "ror"), 76.60, 29.30, "Haryana (North India)"),
+    (("madhya_pradesh", "bhopal", "gond", "mawasi"), 78.10, 23.25, "Central India (Madhya Pradesh)"),
+    # --- Europe Sub-Regions ---
+    (("sicilian", "sicily"), 14.20, 37.60, "Sicily (Italy)"),
+    (("sardinian", "sardinia"), 9.00, 40.10, "Sardinia (Italy)"),
+    (("basque", "pais_vasco"), -2.20, 43.10, "Basque Country (Pyrenees)"),
+    (("breton", "brittany"), -2.90, 48.20, "Brittany (France)"),
+    (("scottish", "scotland", "orcadian", "shetlandic"), -4.20, 56.80, "Scotland (British Isles)"),
+    (("irish", "ireland"), -8.20, 53.40, "Ireland (British Isles)"),
+    (("bavaria", "bavarian", "erlangen"), 11.40, 48.80, "Bavaria (Southern Germany)"),
+    (("tuscany", "tuscan"), 11.20, 43.80, "Tuscany (Central Italy)"),
+    (("hamburg",), 10.00, 53.55, "Northern Germany (Hamburg)"),
+    # --- Middle East & Caucasus Sub-Regions ---
+    (("levant", "levantine", "lebanese", "syrian", "palestinian", "jordanian", "druze", "samaritan", "alawite"), 35.50, 33.40, "Levant (Eastern Mediterranean)"),
+    (("yemeni", "yemenite", "yemen"), 44.20, 15.40, "Yemen (Southern Arabia)"),
+    (("iraqi", "iraq", "assyrian", "chaldean", "mandaean"), 44.40, 33.30, "Mesopotamia (Iraq)"),
+    (("kurd", "kurdish"), 44.00, 36.80, "Kurdistan / Zagros"),
+    (("azeri", "azerbaijani", "azerbaijan"), 47.60, 40.40, "Azerbaijan (South Caucasus)"),
+    (("armenian", "armenia"), 44.50, 40.20, "Armenia (South Caucasus)"),
+    (("georgian", "georgia"), 43.40, 42.30, "Georgia (South Caucasus)"),
+    # --- Central & East Asia Sub-Regions ---
+    (("uzbek", "uzbekistan"), 66.90, 40.50, "Uzbekistan (Transoxiana)"),
+    (("uygur", "uyghur", "uighur", "xinjiang", "tarim"), 81.30, 41.20, "Xinjiang / Tarim Basin"),
+    (("tibetan", "tibet"), 91.10, 29.60, "Tibetan Plateau"),
+    (("cantonese", "guangdong", "han_schina", "fujian", "guangxi"), 113.30, 23.10, "South China (Guangdong / Fujian)"),
+    (("han_nchina", "shandong", "shanxi", "henan", "hebei"), 116.40, 38.00, "North China"),
+]
+
+
+def _match_subregional_keyword(name: str) -> tuple[float, float, str] | None:
+    low = name.lower()
+    tokens = set(low.replace("-", "_").split("_"))
+    for keys, lng, lat, region in SUBREGIONAL_KEYWORD_RULES:
+        for k in keys:
+            if "_" in k:
+                if k in low:
+                    return lng, lat, region
+            else:
+                if k in tokens:
+                    return lng, lat, region
+    return None
+
+
 def resolve_g25_coords(name: str, era: str) -> tuple[float, float, str]:
     """Return `(lng, lat, region)` for any Global25 population name."""
     # 1. Exact match
@@ -846,7 +913,7 @@ def resolve_g25_coords(name: str, era: str) -> tuple[float, float, str]:
         lng, lat, region = EXACT_AND_SUBREGION_COORDS[name]
         return lng, lat, region
 
-    # 2. Longest sub-region prefix match
+    # 2. Longest curated sub-region prefix match
     best_prefix = ""
     for prefix in EXACT_AND_SUBREGION_COORDS:
         if name.startswith(prefix) and len(prefix) > len(best_prefix):
@@ -859,11 +926,18 @@ def resolve_g25_coords(name: str, era: str) -> tuple[float, float, str]:
     parts = name.split("_")
     first = parts[0]
 
-    # 3. Viking 2020 (`VK2020_DNK_...`, `VK2020_NOR_...`) or multi-part culture (`Bell_Beaker_CZE`, `Corded_Ware_DEU`, `Baltic_LTU`)
+    # 3. Viking 2020 (`VK2020_DNK_...`, `VK2020_NOR_...`)
     if first == "VK2020" and len(parts) >= 2 and parts[1] in ANCIENT_PREFIX_COORDS:
         lng, lat, region = ANCIENT_PREFIX_COORDS[parts[1]]
         j_lng, j_lat = _jitter_same_centroid(name, lng, lat)
         return j_lng, j_lat, f"Viking Age · {region}"
+
+    # 4. Priority Sub-Regional Ethnic / State / Linguistic Keyword Match (BEFORE country/caste prefix)
+    kw_match = _match_subregional_keyword(name)
+    if kw_match is not None:
+        lng, lat, region = kw_match
+        j_lng, j_lat = _jitter_same_centroid(name, lng, lat)
+        return j_lng, j_lat, region
 
     if era == "ancient":
         # Check if any secondary token is an ISO-3 country code (e.g. Bell_Beaker_HUN, Scythian_UKR)
@@ -878,7 +952,7 @@ def resolve_g25_coords(name: str, era: str) -> tuple[float, float, str]:
             j_lng, j_lat = _jitter_same_centroid(name, lng, lat)
             return j_lng, j_lat, region
 
-    # 4. Modern ethnic/country prefix dictionary
+    # 5. Modern ethnic/country prefix dictionary
     if first in MODERN_PREFIX_COORDS:
         lng, lat, region = MODERN_PREFIX_COORDS[first]
         j_lng, j_lat = _jitter_same_centroid(name, lng, lat)
